@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runners and targets: Catchy Assertions</title>
+  <meta name="description" content="Which Catchy package to install for xUnit, NUnit, MSTest, TUnit, Reqnroll and browser tools, and which target frameworks each one supports.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="compare.html">Compared</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html" aria-current="page">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Runners and targets</h1>
+  <p class="sub">One package per test runner, each installed with a single <code>dotnet add package</code>.</p>
+
+  <h2>Test runners</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Package</th><th>For</th><th>Targets</th></tr></thead>
+    <tbody>
+      <tr><td><code>Catchy</code></td><td>The assertions, hooks, analyzers and source generator</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.XUnit</code></td><td>xUnit v3</td><td>net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.XUnit2</code></td><td>xUnit v2</td><td>netstandard2.0, net8.0</td></tr>
+      <tr><td><code>Catchy.NUnit</code></td><td>NUnit</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.MSTest</code></td><td>MSTest</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.TUnit</code></td><td>TUnit</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.ReqnrollPlugin</code></td><td>Soft assertions across the steps of a Reqnroll scenario</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A runner package gives each test one asserter and flushes its soft failures when the test ends.</p>
+
+  <h2>Browser and device tools</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Package</th><th>For</th><th>Targets</th></tr></thead>
+    <tbody>
+      <tr><td><code>Catchy.Playwright</code>, <code>Catchy.Playwright.Visual</code></td><td>Playwright for .NET; visual comparison</td><td>net10.0</td></tr>
+      <tr><td><code>Catchy.Selenium</code></td><td>Selenium WebDriver</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.Puppeteer</code></td><td>PuppeteerSharp</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+      <tr><td><code>Catchy.Appium</code></td><td>Appium</td><td>netstandard2.0, net8.0, net9.0, net10.0</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Target frameworks</h2>
+  <ul>
+    <li><code>netstandard2.0</code> is the target for .NET Framework 4.6.2 and later, and for older .NET and Mono hosts. The assertions that need <code>Int128</code>, <code>DateOnly</code> or <code>TimeOnly</code> are only in the .NET 8 and later builds.</li>
+    <li>.NET 8, 9 and 10 get builds of their own.</li>
+    <li>The Playwright packages are .NET 10 only: they reach Playwright's internals with <code>UnsafeAccessor</code>, which can name internal types from .NET 10. Trace and API-zone checks bind by reflection.</li>
+    <li>Catchy has no .NET 5, 6 or 7 builds; projects on those versions use the <code>netstandard2.0</code> build.</li>
+  </ul>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>

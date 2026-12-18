@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Failure messages compared: Catchy Assertions</title>
+  <meta name="description" content="The same failing assertions run through Catchy, Shouldly, NFluent, AwesomeAssertions and TUnit, with the real output of each.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="compare.html" aria-current="page">Compared</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Failure messages compared</h1>
+  <p class="sub">The same failing checks, run through Shouldly 4, NFluent 3, AwesomeAssertions 9 and TUnit.Assertions 1. The text is the exception message each library produced.</p>
+
+  <p>The data is a user named <code>"Bob"</code>, aged 17, and a list <code>["a", "b"]</code>. Stack traces are left out; the message is what a test report shows. In the Catchy output only the <code>Stateless.</code> prefix of the entry point is shortened.</p>
+
+  <h2>A value</h2>
+  <p>Expected <code>"Alice"</code>, the value was <code>"Bob"</code>.</p>
+  <div class="cmp">
+    <div><p class="label">Catchy</p>
+<pre class="out"><code>Assertion failed:
+  Assert.That(Data.User.Name).Is("Alice")
+
+Expected "Bob" to equal "Alice" (Ordinal)
+  Diff at index 0:
+  expected: Alice
+  actual:   Bob
+            ^
+
+Source   : CatchyCases.cs:7 (All)</code></pre></div>
+    <div><p class="label">Shouldly</p>
+<pre><code>{ Data.User.Name
+    should be
+"Alice"
+    but was
+"Bob"
+    difference
+Difference     |  |    |    |    |    |
+               | \|/  \|/  \|/  \|/  \|/
+Index          | 0    1    2    3    4
+Expected Value | A    l    i    c    e
+Actual Value   | B    o    b
+Expected Code  | 65   108  105  99   101
+Actual Code    | 66   111  98</code></pre></div>
+    <div><p class="label">NFluent</p>
+<pre><code>The checked string is different from expected one.
+The checked string:
+	["Bob"]
+The expected string:
+	["Alice"]</code></pre></div>
+    <div><p class="label">AwesomeAssertions</p>
+<pre><code>Expected Data.User.Name to be the same string, but they differ at index 0:
+   ↓ (actual)
+  "Bob"
+  "Alice"
+   ↑ (expected).</code></pre></div>
+    <div><p class="label">TUnit</p>
+<pre><code>Expected to be equal to "Alice"
+but received "Bob"
+
+at Assert.That(Data.User.Name).IsEqualTo("Alice")</code></pre></div>
+  </div>
+
+  <h2>The second check of a chain fails</h2>
+  <p>The list contains <code>"a"</code> and should have three items; it has two.</p>
+  <div class="cmp">
+    <div><p class="label">Catchy</p>
+<pre class="out"><code>Assertion failed:
+  Assert.That(Data.Tags).Contains("a").And().HasCount(3)
+
+Failed   : .And().HasCount(3)
+Expected 3 item(s), but had 2: ["a", "b"]
+
+Source   : CatchyCases.cs:8 (All)</code></pre></div>
+    <div><p class="label">Shouldly</p>
+<pre><code>{ Data.Tags.ShouldContain("a"); Data.Tags.Count
+    should be
+3
+    but was
+2</code></pre></div>
+    <div><p class="label">NFluent</p>
+<pre><code>The checked enumerable has 2 elements instead of 3.
+The checked enumerable:
+	{"a","b"} (2 items)</code></pre></div>
+    <div><p class="label">AwesomeAssertions</p>
+<pre><code>Expected Data.Tags to contain 3 item(s), but found 2: {"a", "b"}.</code></pre></div>
+    <div><p class="label">TUnit</p>
+<pre><code>Expected to contain a
+	and to have count equal to 3
+but received 2
+
+at Assert.That(Data.Tags).Contains("a").And.Count().IsEqualTo(3)</code></pre></div>
+  </div>
+
+  <h2>A reason</h2>
+  <p>An age of 17 against a minimum of 18, with the reason "only adults can order".</p>
+  <div class="cmp">
+    <div><p class="label">Catchy</p>
+<pre class="out"><code>Assertion failed:
+  Assert.That(Data.User.Age).IsAtLeast(18).Because("only adults can order")
+
+Because  : only adults can order
+Expected 17 to be >= 18
+
+Source   : CatchyCases.cs:9 (All)</code></pre></div>
+    <div><p class="label">Shouldly</p>
+<pre><code>{ Data.User.Age
+    should be greater than or equal to
+18
+    but was
+17
+
+Additional Info:
+    only adults can order</code></pre></div>
+    <div><p class="label">NFluent</p>
+<pre><code>only adults can order
+The checked value is less than the given one.
+The checked value:
+	[17]
+The expected value: greater than
+	[18]</code></pre></div>
+    <div><p class="label">AwesomeAssertions</p>
+<pre><code>Expected Data.User.Age to be greater than or equal to 18 because only adults can order, but found 17 (difference of -1).</code></pre></div>
+    <div><p class="label">TUnit</p>
+<pre><code>Expected to be greater than or equal to 18, because only adults can order
+but received 17
+
+at Assert.That(Data.User.Age).IsGreaterThanOrEqualTo(18).Because("only adults can order")</code></pre></div>
+  </div>
+
+  <h2>What differs</h2>
+  <ul>
+    <li><strong>Shouldly</strong> prints a character table for string differences; the code expression comes from the call site.</li>
+    <li><strong>NFluent</strong> and <strong>AwesomeAssertions</strong> describe the failing check in prose and name the compared value or expression.</li>
+    <li><strong>TUnit</strong> prints the whole chain at the end of the message.</li>
+    <li><strong>Catchy</strong> prints the chain first, then the failed check, the reason and the source line; a string diff points at the first difference.</li>
+  </ul>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>
