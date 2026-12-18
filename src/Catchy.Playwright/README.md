@@ -47,8 +47,9 @@ seconds). Conditions `Expect` has no expression for (count comparisons, element 
 `innerText` or an input value, cookies, storage) are polled from the test side.
 
 `Catchy.Sdk.PwExpect` gives your own assertions the same waiting, with the value the browser had instead of an
-exception. It uses Playwright's internal API; a Playwright version that changed it fails with a message naming the
-missing member.
+exception. It uses Playwright's internal API, reached through `UnsafeAccessor`, which can name types the compiler does
+not see only on .NET 10: the package targets `net10.0`. A Playwright version that changed the internal API fails with a
+message naming the missing member.
 
 In a Playwright trace, the calls a check makes are listed under the assertion chain, at the line that wrote it.
 

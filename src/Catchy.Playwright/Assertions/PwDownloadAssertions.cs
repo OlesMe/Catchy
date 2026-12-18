@@ -12,13 +12,7 @@ namespace Catchy
         {
             internal static async Task<string> ReadAllTextAsync(string filePath)
             {
-#if NETSTANDARD2_0
-                using var sourceStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
-                using var reader = new StreamReader(sourceStream);
-                return await reader.ReadToEndAsync();
-#else
                 return await File.ReadAllTextAsync(filePath).ConfigureAwait(false);
-#endif
             }
         }
     }
