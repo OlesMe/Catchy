@@ -32,11 +32,7 @@ namespace Catchy.ReqnrollPlugin
                 var statefulAsserter = Asserter.NewStateful(s => s.OnSoftFailure = [.. s.OnSoftFailure, (info =>
                 {
                     output.WriteLine($"[SOFT FAIL]: {info.Exception?.Message ?? info.ToString()}");
-#if !NETSTANDARD2_1_OR_GREATER && !NET5_0_OR_GREATER
-                    return new ValueTask(Task.CompletedTask);
-#else
-                    return ValueTask.CompletedTask;
-#endif
+                    return default;
                 })]);
                 args.ObjectContainer.RegisterInstanceAs(statefulAsserter);
                 ReqnrollAmbientProvider.SetStateful(statefulAsserter);

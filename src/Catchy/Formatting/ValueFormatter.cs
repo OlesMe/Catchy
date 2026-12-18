@@ -20,7 +20,7 @@ namespace Catchy.Sdk
             if (value is Guid g) return g.ToString();
             if (value is DateTime dt) return $"{dt:yyyy-MM-dd HH:mm:ss}";
             if (value is DateTimeOffset dto) return $"{dto:yyyy-MM-dd HH:mm:ss zzz}";
-#if NET6_0_OR_GREATER
+#if !NETSTANDARD2_0
             if (value is DateOnly d) return d.ToString("yyyy-MM-dd");
             if (value is TimeOnly t) return t.ToString("HH:mm:ss");
 #endif
@@ -38,7 +38,7 @@ namespace Catchy.Sdk
 
             var str = value.ToString();
             if (str is null || str == value.GetType().ToString()) return $"<{value.GetType().Name}>";
-#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
+#if !NETSTANDARD2_0
             return str.Length > MaxStringLength
                 ? string.Concat(str.AsSpan(0, MaxStringLength), "…") : str;
 #else
@@ -49,7 +49,7 @@ namespace Catchy.Sdk
         private static string FormatString(string s)
         {
             var sb = new StringBuilder("\"");
-#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
+#if !NETSTANDARD2_0
             var span = s.Length > MaxStringLength ? s.AsSpan(0, MaxStringLength) : s.AsSpan();
             foreach (var ch in span)
 #else
