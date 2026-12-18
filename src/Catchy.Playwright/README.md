@@ -51,7 +51,10 @@ exception. It uses Playwright's internal API, reached through `UnsafeAccessor`, 
 not see only on .NET 10: the package targets `net10.0`. A Playwright version that changed the internal API fails with a
 message naming the missing member.
 
-In a Playwright trace, the calls a check makes are listed under the assertion chain, at the line that wrote it.
+In a Playwright trace, the calls a check makes are listed under the assertion chain, at the line that wrote it. This
+uses Playwright's internal API zone (`ChannelOwner._connection`, `Connection.ApiZone`), which `UnsafeAccessor` cannot
+reach: a field of an internal type and an `AsyncLocal` of a list of internal types. It is bound by reflection, once; a
+Playwright version without the zone fails with a message naming the missing member.
 
 ## Assertion output in the Playwright trace
 
