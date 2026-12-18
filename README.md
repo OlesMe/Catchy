@@ -6,12 +6,12 @@ Async-native fluent assertion library for .NET — real soft assertions,
 observability hooks, and source-generator-powered typed surfaces.
 
 [![NuGet](https://img.shields.io/nuget/v/Catchy.svg)](https://www.nuget.org/packages/Catchy)
-[![CI](https://github.com/olesme/catchy/actions/workflows/ci.yml/badge.svg)](https://github.com/olesme/catchy/actions/workflows/ci.yml)
+[![CI](https://github.com/OlesMe/Catchy/actions/workflows/ci.yml/badge.svg)](https://github.com/OlesMe/Catchy/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ```sh
 dotnet add package Catchy
-dotnet add package Catchy.XUnit   # or .XUnit2 (xUnit v2) / .NUnit / .MSTest / .TUnit / .Reqnroll
+dotnet add package Catchy.XUnit   # or .XUnit2 (xUnit v2) / .NUnit / .MSTest / .TUnit / .ReqnrollPlugin
 ```
 
 ## Quick look
@@ -71,11 +71,12 @@ asserter as a property on a base test class.
 ## Status
 
 Early-stage, pre-1.0. The API will change.
-[Open a Discussion](https://github.com/olesme/catchy/discussions) before writing code
+[Open a Discussion](https://github.com/OlesMe/Catchy/discussions) before writing code
 so direction is agreed first. Issues and PRs are very welcome.
 
 ## Documentation
 
+- [Project site](https://olesme.github.io/Catchy/)
 - [Usage guide](docs/USAGE_GUIDE.md)
 - [Extensibility guide](docs/extensibility-guide.md)
 - [Samples](samples/README.md)
