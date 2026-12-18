@@ -194,7 +194,7 @@ namespace Catchy.Sdk
                 return wrong is null && caught is not null;
             },
             () => wrong is not null
-                ? $"Expected task to throw {typeof(TException).Name}, but threw {wrong.GetType().Name}"
+                ? ThrowMessages.Threw("task", typeof(TException), wrong)
                 : $"Expected task to throw {typeof(TException).Name}, but completed",
             isSkipped);
         }
