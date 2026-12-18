@@ -9,12 +9,14 @@ namespace Catchy.Sdk
             foreach (var x in items) { if (count++ >= max) { parts.Add("…"); break; } parts.Add(ValueFormatter.Format(x)); }
             return string.Join(", ", parts);
         }
+        // What the collection held, for a count that did not match: the count alone does not say which items were there.
+        static string Seen<T>(IEnumerable<T> items) => $": [{FmtItems(items)}]";
         static EqualityComparer<T> Eq<T>() => EqualityComparer<T>.Default;
 
         public static CheckOperation IsEmpty<T>(IEnumerable<T>? actual, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual is not null && !actual.Any(),
-                () => actual is null ? "Expected a collection, but was null" : $"Expected empty collection, but had {actual.Count()} item(s)",
+                () => actual is null ? "Expected a collection, but was null" : $"Expected empty collection, but had {actual.Count()} item(s){Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation IsNotEmpty<T>(IEnumerable<T>? actual, bool isSkipped)
@@ -26,33 +28,33 @@ namespace Catchy.Sdk
         public static CheckOperation HasCount<T>(IEnumerable<T>? actual, int expected, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual?.Count() == expected,
-                () => actual is null ? "Expected a collection, but was null" : $"Expected {expected} item(s), but had {actual.Count()}",
+                () => actual is null ? "Expected a collection, but was null" : $"Expected {expected} item(s), but had {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountGreaterThan<T>(IEnumerable<T>? actual, int count, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual?.Count() > count,
-                () => actual is null ? "Expected a collection, but was null" : $"Expected count > {count}, but was {actual.Count()}",
+                () => actual is null ? "Expected a collection, but was null" : $"Expected count > {count}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountLessThan<T>(IEnumerable<T>? actual, int count, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual is not null && actual.Count() < count,
-                () => actual is null ? "Expected a collection, but was null" : $"Expected count < {count}, but was {actual.Count()}",
+                () => actual is null ? "Expected a collection, but was null" : $"Expected count < {count}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountAtLeast<T>(IEnumerable<T>? actual, int min, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual is not null && actual.Count() >= min,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count at least {min}, but was {actual.Count()}",
+                    : $"Expected count at least {min}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountAtMost<T>(IEnumerable<T>? actual, int max, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual is not null && actual.Count() <= max,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count at most {max}, but was {actual.Count()}",
+                    : $"Expected count at most {max}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountInRange<T>(IEnumerable<T>? actual, int min, int max,
@@ -60,7 +62,7 @@ namespace Catchy.Sdk
             => CheckOperation.Sync(
                 () => actual is { } c && c.Count() >= min && c.Count() <= max,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count in [{ExprFormat.Inline(min, minExpr)}, {ExprFormat.Inline(max, maxExpr)}], but was {actual.Count()}",
+                    : $"Expected count in [{ExprFormat.Inline(min, minExpr)}, {ExprFormat.Inline(max, maxExpr)}], but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountGreaterThanOrEqualTo<T>(IEnumerable<T>? actual, int min,
@@ -68,7 +70,7 @@ namespace Catchy.Sdk
             => CheckOperation.Sync(
                 () => actual?.Count() >= min,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count >= {ExprFormat.Inline(min, expr)}, but was {actual.Count()}",
+                    : $"Expected count >= {ExprFormat.Inline(min, expr)}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasCountLessThanOrEqualTo<T>(IEnumerable<T>? actual, int max,
@@ -76,14 +78,14 @@ namespace Catchy.Sdk
             => CheckOperation.Sync(
                 () => actual is not null && actual.Count() <= max,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count <= {ExprFormat.Inline(max, expr)}, but was {actual.Count()}",
+                    : $"Expected count <= {ExprFormat.Inline(max, expr)}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
 
         public static CheckOperation HasSameCountAs<T>(IEnumerable<T>? actual, int otherCount, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual?.Count() == otherCount,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected count to equal {otherCount}, but was {actual.Count()}",
+                    : $"Expected count to equal {otherCount}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
         public static bool TryFindFirstMatch<T>(IEnumerable<T>? actual, Func<T, bool> predicate, out T? item)
         {

@@ -23,10 +23,9 @@ namespace Catchy.Sdk
         ///   Multiple CAE-captured expressions (arity-N generated overloads).
         ///   Mutually exclusive with <paramref name="valueExpr"/>.
         /// </param>
-        /// <param name="genericType">Single generic type argument (e.g. That&lt;T&gt;).</param>
-        /// <param name="genericTypes">
-        ///   Multiple generic type arguments.
-        ///   Mutually exclusive with <paramref name="genericType"/>.
+        /// <param name="genericType">
+        ///   The type argument the caller wrote (<c>ThatType&lt;T&gt;</c>). Entry points whose type argument the
+        ///   compiler infers leave it out: the chain is shown as written.
         /// </param>
         public static AssertionPipeline NewPipeline(
             this Asserter a,
@@ -37,8 +36,7 @@ namespace Catchy.Sdk
             string? member = null,
             string? valueExpr = null,
             string?[]? valueExprs = null,
-            Type? genericType = null,
-            IEnumerable<Type>? genericTypes = null)
+            Type? genericType = null)
         {
             var p = new AssertionPipeline(
                 a._settings,
@@ -50,9 +48,10 @@ namespace Catchy.Sdk
                 p.Links,
                 asserterExpr,
                 methodName,
-                types: genericType is not null ? (IEnumerable<Type>)[genericType] : genericTypes,
+                type: genericType,
                 exprs: valueExpr is not null ? [valueExpr] : valueExprs);
 
+            p.EntryLinkCount = p.Links.Count;
             return p;
         }
 
@@ -60,21 +59,15 @@ namespace Catchy.Sdk
             List<string> links,
             string? asserterExpr,
             string methodName,
-            IEnumerable<Type>? types,
+            Type? type,
             string?[]? exprs)
         {
             links.Add(asserterExpr ?? "");
 
-            if (types is not null)
+            if (type is not null)
             {
                 links.Add($".{methodName}<");
-                bool firstType = true;
-                foreach (var t in types)
-                {
-                    if (!firstType) links.Add(", ");
-                    links.Add(TypeHelper.FriendlyName(t));
-                    firstType = false;
-                }
+                links.Add(TypeHelper.FriendlyName(type));
                 links.Add(">(");
             }
             else
@@ -178,10 +171,27 @@ namespace Catchy.Sdk
         public IDeepEqualRule? GetEffectiveDeepEqualRule()
             => GetDeepEqualRule();
 
+        // Links.Count when each check was added, and when the entry call ended: they say which links belong to a check.
+        private readonly List<int> _opLinkEnd = [];
+        internal int EntryLinkCount { get; set; }
+        private int _currentOp = -1;
+
         public void AddOp(CheckOperation op)
         {
             Ops.Add(op);
+            _opLinkEnd.Add(Links.Count);
+        }
 
+        // The links of the check that is running, when the chain has several checks; null when they cannot be told.
+        private string? FailedLinks(IReadOnlyList<string> links)
+        {
+            int i = _currentOp;
+            if (Ops.Count < 2 || _opLinkEnd.Count != Ops.Count || i < 0 || i >= Ops.Count) return null;
+            int start = i == 0 ? EntryLinkCount : _opLinkEnd[i - 1];
+            int end = _opLinkEnd[i];
+            if (start <= 0 || end <= start || end > links.Count) return null;
+            var text = string.Concat(links.Skip(start).Take(end - start));
+            return text.Length > 80 ? text.Substring(0, 77) + "..." : text;
         }
 
         // Asynchronously provided values of this chain, in the order they were created. A check added after one of them
@@ -238,6 +248,7 @@ namespace Catchy.Sdk
                 while (i < Ops.Count)
                 {
                     _stopSoftChain = false;
+                    _currentOp = i;
                     await ExecuteAsync(Ops[i], links).ConfigureAwait(false);
                     i++;
                     // In soft mode a failed precondition (a guard, or a value that could not be computed) ends the
@@ -436,6 +447,7 @@ namespace Catchy.Sdk
             }
 
             if (!string.IsNullOrEmpty(BecauseMessage)) sb.AppendLine($"Because  : {BecauseMessage}");
+            if (FailedLinks(links) is { } failedLinks) sb.AppendLine($"Failed   : {failedLinks}");
             sb.Append(body);
             if (hints is not null) { sb.AppendLine(); sb.Append(hints); }
 

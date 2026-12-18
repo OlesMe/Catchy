@@ -114,6 +114,79 @@ namespace CatchyCoreTests.Core
         }
 
         [Fact]
+        public async Task CountMessage_ShowsTheItemsTheCollectionHad()
+        {
+            var tags = new List<string> { "a", "b" };
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(tags).HasCount(3));
+
+            Assert.NotNull(message);
+            Assert.Contains("Expected 3 item(s), but had 2: [\"a\", \"b\"]", message);
+        }
+
+        [Fact]
+        public async Task CountMessage_CutsALongCollection()
+        {
+            var numbers = Enumerable.Range(1, 30).ToList();
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(numbers).IsEmpty());
+
+            Assert.NotNull(message);
+            Assert.Contains("but had 30 item(s): [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …]", message);
+        }
+
+        [Fact]
+        public async Task Chain_IsShownAsWritten_WithoutTheTypeArgumentTheCompilerInferred()
+        {
+            var tags = new List<string> { "a", "b" };
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(tags).HasCount(3));
+
+            Assert.NotNull(message);
+            Assert.Contains(".That(tags).HasCount(3)", message);
+            Assert.DoesNotContain("That<", message);
+        }
+
+        [Fact]
+        public async Task Chain_ShowsTheTypeArgumentTheCallerWrote()
+        {
+            var entity = new UserEntity(1, "Alice", "a@b.com", 30);
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That<UserDto>(entity).IsNotNull());
+
+            Assert.NotNull(message);
+            Assert.Contains(".That<UserDto>(entity)", message);
+        }
+
+        [Fact]
+        public async Task Failure_InAChainOfSeveralChecks_NamesTheCheckThatFailed()
+        {
+            var tags = new List<string> { "a", "b" };
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(tags).Contains("a").And().HasCount(3));
+
+            Assert.NotNull(message);
+            Assert.Contains("Failed   : .And().HasCount(3)", message);
+        }
+
+        [Fact]
+        public async Task Failure_InAChainOfOneCheck_DoesNotRepeatTheChain()
+        {
+            var tags = new List<string> { "a", "b" };
+
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(tags).HasCount(3));
+
+            Assert.NotNull(message);
+            Assert.DoesNotContain("Failed   :", message);
+        }
+
+        [Fact]
         public async Task Message_WhenActualIsNull_ShouldSayExpectedValue()
         {
             UserEntity? actual = null;

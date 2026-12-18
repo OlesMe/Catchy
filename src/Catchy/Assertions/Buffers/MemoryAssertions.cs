@@ -15,7 +15,7 @@ namespace Catchy
             [CallerMemberName] string? member = null)
             where T : IEquatable<T>
         {
-            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "That", genericType: typeof(T), valueExpr: vExpr, file: file, line: line, member: member);
+            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "That", valueExpr: vExpr, file: file, line: line, member: member);
             return new ValueAssertions<Memory<T>>(p, value);
         }
 
@@ -28,7 +28,7 @@ namespace Catchy
             [CallerMemberName] string? member = null)
             where T : IEquatable<T>
         {
-            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "That", genericType: typeof(T), valueExpr: vExpr, file: file, line: line, member: member);
+            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "That", valueExpr: vExpr, file: file, line: line, member: member);
             return new ValueAssertions<ReadOnlyMemory<T>>(p, value);
         }
 
@@ -44,7 +44,7 @@ namespace Catchy
             [CallerMemberName] string? member = null)
             where T : IEquatable<T>
         {
-            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "ThatSpan", genericType: typeof(T), valueExpr: vExpr, file: file, line: line, member: member);
+            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "ThatSpan", valueExpr: vExpr, file: file, line: line, member: member);
             return new ValueAssertions<ReadOnlyMemory<T>>(p, value.ToArray());
         }
 
@@ -59,7 +59,7 @@ namespace Catchy
             [CallerMemberName] string? member = null)
             where T : IEquatable<T>
         {
-            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "ThatSpan", genericType: typeof(T), valueExpr: vExpr, file: file, line: line, member: member);
+            var p = a.NewPipeline(asserterExpr: aExpr, methodName: "ThatSpan", valueExpr: vExpr, file: file, line: line, member: member);
             return new ValueAssertions<ReadOnlyMemory<T>>(p, value.ToArray());
         }
     }
