@@ -45,14 +45,14 @@ namespace Catchy.Sdk
                 // Create / update baseline
                 if (update || !File.Exists(baselinePath))
                 {
-                    await FileBytes.WriteAsync(baselinePath, currentBytes).ConfigureAwait(false);
+                    await File.WriteAllBytesAsync(baselinePath, currentBytes).ConfigureAwait(false);
                     CleanSidecar(actualPath);
                     CleanSidecar(diffPath);
                     if (not) { failReason = $"Baseline saved/updated for \"{name}\" — cannot assert 'not matches' on a fresh baseline"; return false; }
                     return true;
                 }
 
-                byte[] baselineBytes = await FileBytes.ReadAsync(baselinePath).ConfigureAwait(false);
+                byte[] baselineBytes = await File.ReadAllBytesAsync(baselinePath).ConfigureAwait(false);
 
                 using var baselineBmp = SKBitmap.Decode(baselineBytes);
                 using var currentBmp = SKBitmap.Decode(currentBytes);
@@ -134,14 +134,14 @@ namespace Catchy.Sdk
 
                 if (update || !File.Exists(baselinePath))
                 {
-                    await FileBytes.WriteAsync(baselinePath, currentBytes).ConfigureAwait(false);
+                    await File.WriteAllBytesAsync(baselinePath, currentBytes).ConfigureAwait(false);
                     CleanSidecar(actualPath);
                     CleanSidecar(diffPath);
                     if (not) { failReason = $"Baseline saved/updated for \"{name}\""; return false; }
                     return true;
                 }
 
-                byte[] baselineBytes = await FileBytes.ReadAsync(baselinePath).ConfigureAwait(false);
+                byte[] baselineBytes = await File.ReadAllBytesAsync(baselinePath).ConfigureAwait(false);
 
                 using var baselineBmp = SKBitmap.Decode(baselineBytes);
                 using var currentBmp = SKBitmap.Decode(currentBytes);

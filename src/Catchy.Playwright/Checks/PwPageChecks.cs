@@ -66,38 +66,6 @@ namespace Catchy.Sdk
                           : $"Expected viewport {width}×{height}, but was {page.ViewportSize?.Width}×{page.ViewportSize?.Height}",
                 isSkipped);
 
-        // Title contains (polled)
-
-        public static CheckOperation TitleContains(IPage page, string substring, bool not,
-            Func<StringComparison> cmp, Func<float?> timeoutMs, bool isSkipped)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () =>
-                await PwPolling.PollUntilAsync(async () =>
-                {
-                    actual = await page.TitleAsync().ConfigureAwait(false);
-                    bool ok = actual.Contains(substring, cmp());
-                    return not ? !ok : ok;
-                }, timeoutMs).ConfigureAwait(false),
-            () => not ? $"Expected page title not to contain \"{substring}\", but was \"{actual}\""
-                      : $"Expected page title to contain \"{substring}\", but was \"{actual ?? "null"}\"",
-            isSkipped);
-        }
-
-        // URL contains (polled)
-
-        public static CheckOperation UrlContains(IPage page, string substring, bool not,
-            Func<StringComparison> cmp, Func<float?> timeoutMs, bool isSkipped)
-            => CheckOperation.Async(async () =>
-                await PwPolling.PollUntilAsync(() =>
-                    Task.FromResult(not
-                        ? !page.Url.Contains(substring, cmp())
-                        : page.Url.Contains(substring, cmp())),
-                timeoutMs).ConfigureAwait(false),
-            () => not ? $"Expected URL not to contain \"{substring}\", but was \"{page.Url}\""
-                      : $"Expected URL to contain \"{substring}\", but was \"{page.Url}\"",
-            isSkipped);
-
         // localStorage (polled)
 
         public static CheckOperation HasLocalStorageKey(IPage page, string key,
