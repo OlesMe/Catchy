@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waiting and retrying: Catchy Assertions</title>
+  <meta name="description" content="Assertions that wait: Within and WithRetry run an async operation again until it succeeds, When makes a check conditional, and CompletesWithin bounds a task.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="tour.html">Examples</a>
+    <a href="soft.html">Soft assertions</a>
+    <a href="waiting.html" aria-current="page">Waiting and retrying</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Waiting and retrying</h1>
+  <p class="sub">For things that become true a moment later: an API that is not ready yet, a record that arrives, a page that renders.</p>
+
+  <h2>Within: until it succeeds or the time is up</h2>
+<pre><code>await Assert.That(async () => await FetchData())
+    .Succeeds().Within(TimeSpan.FromSeconds(2));</code></pre>
+  <p>The operation is run again until it succeeds. The second argument sets the pause between attempts. If the time passes first, the chain fails with the last failure of the operation.</p>
+
+  <h2>WithRetry: a fixed number of attempts</h2>
+<pre><code>await Assert.That(async () => await FetchData())
+    .Succeeds().WithRetry(5, every: TimeSpan.FromMilliseconds(100));</code></pre>
+  <p>In a soft assertion (<code>Assert.Soft.That(...)</code>) the attempts are repeated the same way, and only the last failure is collected, once, when the time or the attempts run out. Assert inside the repeated delegate with a hard asserter: a soft one would collect a failure on every attempt.</p>
+
+  <h2>CompletesWithin: a bound on one run</h2>
+<pre><code>await Assert.That(async () => await Task.Delay(500)).CompletesWithin(TimeSpan.FromMilliseconds(50));</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That(async () => await Task.Delay(500)).CompletesWithin(TimeSpan.FromMilliseconds(50))
+
+Expected func to complete within 00:00:00.0500000 [TimeSpan.FromMilliseconds(50)], but timed out</code></pre>
+
+  <h2>When: a condition on the check</h2>
+<pre><code>await Assert.That(value).Is(1).When(isEnabled);
+await Assert.That(value).Is(1).WhenNot(isDisabled);</code></pre>
+  <p>The check is skipped when the condition does not hold, and hooks see it as skipped.</p>
+
+  <h2>In the browser</h2>
+  <p>The Playwright package does not poll from the test. Its text, state, count, attribute, title and URL checks go to Playwright's own expectation, which waits in the browser and resolves the locator again on every attempt. A failure then carries Playwright's wording and call log. <code>WithTimeout(...)</code> on the chain sets how long it waits. See <a href="runners.html">Runners and targets</a> for the packages.</p>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>
