@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soft assertions: Catchy Assertions</title>
+  <meta name="description" content="Soft assertions in Catchy: failures collected across checks, helpers and steps, reported together, with hooks, flushing and checkpoints.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="tour.html">Examples</a>
+    <a href="soft.html" aria-current="page">Soft assertions</a>
+    <a href="waiting.html">Waiting and retrying</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Soft assertions</h1>
+  <p class="sub">Failures are collected while the test goes on and reported together at the end.</p>
+
+  <p>A hard assertion stops the test at the first failure. A soft one records the failure and lets the test continue, so one run shows everything that is wrong. Hard and soft assertions can be mixed in one test: a hard failure still stops it, and the soft failures collected so far are reported with it.</p>
+
+  <h2>One report for several failures</h2>
+<pre><code>var verify = Asserter.NewSoft();
+await verify.That(1).Is(2);
+await verify.That("a").Is("b");
+await verify.That("Zed").StartsWith("A").And().EndsWith("z");</code></pre>
+<pre class="out"><code>4 soft assertions failed:
+
+  [1] Expected value to be 2, but was 1
+      verify.That(1).Is(2)
+
+  [2] Expected "a" to equal "b" (Ordinal)
+  Diff at index 0:
+  expected: b
+  actual:   a
+            ^
+      verify.That("a").Is("b")
+
+  [3] Expected "Zed" to start with "A"
+      verify.That("Zed").StartsWith("A").And().EndsWith("z")
+
+  [4] Expected "Zed" to end with "z"
+      verify.That("Zed").StartsWith("A").And().EndsWith("z")</code></pre>
+  <p>Inside one chain a soft assertion also goes on after a failed check, so independent checks are all reported (failures 3 and 4 above). A failed precondition ends its chain instead, because the checks after it would only fail again for the same reason:</p>
+<pre><code>await verify.That(name).IsNotNull().And().HasLength(3);   // name is null</code></pre>
+<pre class="out"><code>1 soft assertion failed:
+
+  [1] Expected a value, but was null
+      verify.That(name).IsNotNull().And().HasLength(3)</code></pre>
+
+  <h2>Three ways to hold the state</h2>
+  <ul>
+    <li><strong>Ambient.</strong> With a runner package, <code>Assert.Soft.That(...)</code> keeps its failures for the current test and the package reports them when the test ends. Steps, helpers and page objects can all call it without passing anything around.</li>
+    <li><strong>Instance.</strong> <code>Asserter.NewSoft()</code> gives an object that holds the failures. Use it for parallel or detached code (<code>Task.Run</code>, <code>Parallel.ForEach</code>), where ambient state would not follow the flow; the analyzer warns about that case (<a href="awaiting.html">CATCHY002</a>).</li>
+    <li><strong>Per chain.</strong> <code>await Assert.That(x).Is(1).With(state)</code> sends one chain's failures to a <code>SoftState</code> you hold.</li>
+  </ul>
+<pre><code>using static Catchy.Ambient;
+
+await Assert.That(order.Id).IsGreaterThan(0);           // hard
+await Assert.Soft.That(order.Total).IsGreaterThan(0m);  // soft
+await Assert.Soft.That(order.Status).IsNotEmpty();      // soft</code></pre>
+
+  <h2>Across the steps of a scenario</h2>
+  <p><code>Catchy.ReqnrollPlugin</code> keeps the soft state for the whole Reqnroll scenario. Steps in different classes add to the same state, and a flush step generated after the last step fails the scenario with every failure collected.</p>
+
+  <h2>When it is reported</h2>
+  <p>Each runner package flushes at the end of a test: xUnit v3 and v2 on dispose, NUnit and MSTest in the base class tear-down or cleanup, TUnit in an after-test hook, Reqnroll after the last step. To flush by hand:</p>
+<pre><code>await verify.SoftState.FlushIfNeeded();         // throws the aggregate when there are failures
+await Assert.That(verify.SoftState).HasNoErrors();   // the same check as an assertion
+
+var cp = verify.Checkpoint();
+await verify.That(stepA).IsTrue();
+verify.Revert(cp);                               // drop the failures of this stage</code></pre>
+
+  <h2>Hooks</h2>
+  <p>A callback runs for each soft failure as it happens, which is where a screenshot or a log line belongs, and another runs when the state is flushed:</p>
+<pre><code>var verify = Asserter.NewSoft(s =>
+    s.OnSoftFailure = [
+        async info => await CaptureScreenshot(info),
+        async info => await LogToTelemetry(info)
+    ]);
+
+state.OnFlush = [ ex => { Telemetry.TrackErrors(ex.InnerExceptions.Count); return Task.CompletedTask; } ];</code></pre>
+  <p>The <a href="https://github.com/OlesMe/Catchy/blob/main/docs/USAGE_GUIDE.md#soft-assertions">usage guide</a> covers the flush options (<code>FlushOnce</code>, <code>FlushAction</code>) and the provider each runner uses.</p>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examples: Catchy Assertions</title>
+  <meta name="description" content="A tour of Catchy assertions by example: values, collections, quantifiers, chains, projections, exceptions, deep equality and trailing modifiers, with the failure each one prints.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="tour.html" aria-current="page">Examples</a>
+    <a href="soft.html">Soft assertions</a>
+    <a href="waiting.html">Waiting and retrying</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Examples</h1>
+  <p class="sub">The assertions people use most, each with what it prints when it fails. The outputs are from real runs; only the timing line is left out.</p>
+
+  <h2>Values, strings, collections</h2>
+<pre><code>await Assert.That(order.Total).IsGreaterThan(0m);
+await Assert.That(text).Contains("hello");
+await Assert.That(tags).Contains("urgent").And().HasCount(3);</code></pre>
+  <p>Every assertion is an extension on <code>Assert.That(value)</code>, so nothing is added to the types you assert on. Chains read left to right and are awaited as a whole (see <a href="awaiting.html">Awaiting</a>).</p>
+
+  <h2>Chains with <code>And</code> and <code>But</code></h2>
+<pre><code>await Assert.That(x)
+    .IsGreaterThan(0).And()
+    .IsLessThan(100).And()
+    .IsEven();
+
+await Assert.That(text).IsNotNull().But().IsNotEmpty();</code></pre>
+  <p>With <code>x = 150</code> the chain stops at the check that failed and says which one it was:</p>
+<pre class="out"><code>Assertion failed:
+  Assert.That(150).IsGreaterThan(0).And().IsLessThan(100).And().IsEven()
+
+Failed   : .And().IsLessThan(100)
+Expected 150 to be less than 100</code></pre>
+
+  <h2>Every, any or none of the items</h2>
+<pre><code>await Assert.ThatEachOf(users).Satisfies(u => u.Age >= 18);
+await Assert.ThatAnyOf(users).Satisfies(u => u.IsAdmin);
+await Assert.ThatNoneOf(users).Satisfies(u => u.IsDeleted);</code></pre>
+  <p>A failed quantifier names the items that decided it, by index, and lists the ones that passed:</p>
+<pre class="out"><code>Assertion failed:
+  Assert.ThatEachOf(users).Satisfies(u => u.Age >= 18)
+
+Expected every item to satisfy the condition, but 1 of 3 failed:
+
+  [1] User { Name = Bob, Age = 17, IsAdmin = False, Address = Address { City = Lviv } }  ← Expected value to satisfy: u => u.Age >= 18
+
+  Passed (2): [0] User { Name = Ann, ... }, [2] User { Name = Eve, ... }</code></pre>
+
+  <h2>Into a property: sub-chains</h2>
+<pre><code>await Assert.That&lt;User&gt;(user)
+    .ThatHas(u => u.Address).ThatHas(a => a.City)
+    .Is("Kyiv");</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That&lt;User&gt;(users[1]).ThatHas(u => u.Address).ThatHas(a => a.City).Is("Kyiv")
+
+Expected "Lviv" to equal "Kyiv" (Ordinal)
+  Diff at index 0:
+  expected: Kyiv
+  actual:   Lviv
+            ^</code></pre>
+  <p>The projection is part of the chain text, so the message shows the path that was followed.</p>
+
+  <h2>Exceptions and tasks</h2>
+<pre><code>await Assert.That(async () => await service.LoadAsync()).Throws&lt;InvalidOperationException&gt;();
+
+await Assert.That(async () => await service.LoadAsync())
+    .Throws&lt;InvalidOperationException&gt;(e => e.Message.Contains("invalid"));
+
+await Assert.That(async () => await FetchData()).CompletesWithin(TimeSpan.FromSeconds(1));</code></pre>
+  <p>The delegate is async, so the code under test is awaited, not blocked on. A task that takes too long fails with the time it was given:</p>
+<pre class="out"><code>Assertion failed:
+  Assert.That(async () => await Task.Delay(500)).CompletesWithin(TimeSpan.FromMilliseconds(50))
+
+Expected func to complete within 00:00:00.0500000 [TimeSpan.FromMilliseconds(50)], but timed out</code></pre>
+
+  <h2>Deep equality, with the differences listed</h2>
+<pre><code>await Assert.That&lt;Order&gt;(actual).IsEquivalentTo(expected);</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That&lt;Order&gt;(actual).IsEquivalentTo(expected)
+
+Expected Order { Id = 7, Total = 99, Timestamp = 2026-12-18 } to be equivalent to Order { Id = 7, Total = 120, Timestamp = 2026-01-01 } [expected], but differ:
+  Total: 99 != 120
+  Timestamp: 2026-12-18 00:00:00 != 2026-01-01 00:00:00</code></pre>
+  <p>Fields that should not count are left out with a rule, which is passed to the chain:</p>
+<pre><code>var rule = DeepEqualRule.For&lt;Order&gt;().Exclude(o => o.Timestamp);
+
+await Assert.That&lt;Order&gt;(actual).IsEquivalentTo(expected).With(rule);</code></pre>
+
+  <h2>Trailing modifiers</h2>
+  <p>Modifiers go after the assertion and read like a sentence:</p>
+<pre><code>await Assert.That(user.Age).IsAtLeast(18).Because("registration requires adulthood");
+await Assert.That("HELLO").Is("hello").IgnoringCase();
+await Assert.That(value).Is(1).When(isEnabled);</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That(17).IsAtLeast(18).Because("registration requires adulthood")
+
+Because  : registration requires adulthood
+Expected 17 to be >= 18</code></pre>
+  <p><code>Within</code> and <code>WithRetry</code>, which run an operation again until it succeeds, are on <a href="waiting.html">Waiting and retrying</a>. The full list of assertions is in the <a href="https://github.com/OlesMe/Catchy/blob/main/docs/USAGE_GUIDE.md">usage guide</a>.</p>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>
