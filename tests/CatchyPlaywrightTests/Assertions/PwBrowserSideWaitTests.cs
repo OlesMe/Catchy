@@ -14,6 +14,7 @@ namespace CatchyPlaywrightTests.Assertions
               <p id="spaced">Hello   <b>World</b></p>
               <input id="name" value="Ann" required>
               <input id="free" readonly>
+              <textarea id="limited" maxlength="12" tabindex="3">abc-123</textarea>
               <div id="box" style="height:20px; overflow:auto"><div style="height:200px">tall</div></div>
               <p id="later">Loading</p>
               <iframe name="child" srcdoc="<title>Inner Page</title><p>inside</p>"></iframe>
@@ -81,6 +82,26 @@ namespace CatchyPlaywrightTests.Assertions
             await Check.That(value).Contains("Expected input value \"Bob\", but was \"Ann\"");
             await Check.That(unique).Contains("Expected locator to match exactly 1 element, but matched 2");
             await Check.That(attribute).Contains("Expected attribute \"data-x\" to be present");
+        }
+
+        [Test]
+        public async Task Patterns_maxlength_and_tabindex_wait_in_the_browser()
+        {
+            var page = EnsurePage();
+            var limited = page.Locator("#limited");
+
+            await Check.That(page.Locator("#later")).InnerTextMatches(new System.Text.RegularExpressions.Regex("^Sav"));
+            await Check.That(limited).InputValueMatches(new System.Text.RegularExpressions.Regex(@"\d{3}$"))
+                .And().InputValueDoesNotMatch(new System.Text.RegularExpressions.Regex("^x"))
+                .And().HasMaxLength(12).And().DoesNotHaveMaxLength(5).And().HasTabIndex(3).And().DoesNotHaveTabIndex(0);
+
+            var pattern = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(limited).WithTimeout(Short).InputValueMatches(new System.Text.RegularExpressions.Regex("^zz")));
+            var maxLength = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(limited).WithTimeout(Short).HasMaxLength(5));
+
+            await Check.That(pattern).Contains("Expected input value to match /^zz/, but was \"abc-123\"");
+            await Check.That(maxLength).Contains("Expected maxlength = 5, but was \"12\"");
         }
 
         [Test]

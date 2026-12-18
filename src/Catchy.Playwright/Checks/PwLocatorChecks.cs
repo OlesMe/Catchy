@@ -256,11 +256,9 @@ namespace Catchy.Sdk
                 text: Raw(substring, cmp, substring: true), useInnerText: true);
 
         public static CheckOperation InnerTextMatches(ILocator loc, Regex pattern, bool not, Func<float?> timeoutMsGetter, bool isSkipped, AssertionPipeline pipeline)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.InnerTextAsync().ConfigureAwait(false); bool ok = actual is not null && pattern.IsMatch(actual); return not ? !ok : ok; }, timeoutMsGetter, pipeline).ConfigureAwait(false),
-                () => not ? $"Expected inner text not to match /{pattern}/, but was \"{actual}\"" : $"Expected inner text to match /{pattern}/, but was \"{actual ?? "null"}\"", isSkipped);
-        }
+            => Wait(loc, "to.have.text", not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected inner text not to match /{pattern}/, but was \"{actual}\"" : $"Expected inner text to match /{pattern}/, but was \"{actual}\"",
+                text: () => One(pattern: pattern), useInnerText: true);
 
         public static CheckOperation InputValueIs(ILocator loc, string expected, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped, AssertionPipeline pipeline)
             => Wait(loc, "to.have.value", not, timeoutMsGetter, isSkipped,
@@ -273,11 +271,9 @@ namespace Catchy.Sdk
                 text: Raw(substring, cmp, substring: true));
 
         public static CheckOperation InputValueMatches(ILocator loc, Regex pattern, bool not, Func<float?> timeoutMsGetter, bool isSkipped, AssertionPipeline pipeline)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.InputValueAsync().ConfigureAwait(false); bool ok = actual is not null && pattern.IsMatch(actual); return not ? !ok : ok; }, timeoutMsGetter, pipeline).ConfigureAwait(false),
-                () => not ? $"Expected input value not to match /{pattern}/, but was \"{actual}\"" : $"Expected input value to match /{pattern}/, but was \"{actual ?? "null"}\"", isSkipped);
-        }
+            => Wait(loc, "to.have.value", not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected input value not to match /{pattern}/, but was \"{actual}\"" : $"Expected input value to match /{pattern}/, but was \"{actual}\"",
+                text: () => One(pattern: pattern));
 
         public static CheckOperation TextContentIs(ILocator loc, string expected, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped, AssertionPipeline pipeline)
             => Wait(loc, "to.have.text", not, timeoutMsGetter, isSkipped,
@@ -381,18 +377,14 @@ namespace Catchy.Sdk
                 _ => not ? "Expected element not to be readonly" : "Expected element to be readonly", arg: "readonly");
 
         public static CheckOperation HasMaxLength(ILocator loc, int length, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? val = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { val = await loc.GetAttributeAsync("maxlength").ConfigureAwait(false); bool ok = int.TryParse(val, out int a) && a == length; return not ? !ok : ok; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected maxlength not to be {length}, but was \"{val}\"" : $"Expected maxlength = {length}, but was \"{val ?? "none"}\"", isSkipped);
-        }
+            => Wait(loc, "to.have.attribute.value", not, timeoutMsGetter, isSkipped,
+                val => not ? $"Expected maxlength not to be {length}, but was \"{val}\"" : $"Expected maxlength = {length}, but was \"{val}\"",
+                text: () => One(length.ToString(System.Globalization.CultureInfo.InvariantCulture)), arg: "maxlength");
 
         public static CheckOperation HasTabIndex(ILocator loc, int index, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? val = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { val = await loc.GetAttributeAsync("tabindex").ConfigureAwait(false); bool ok = int.TryParse(val, out int a) && a == index; return not ? !ok : ok; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected tabindex not to be {index}, but was \"{val}\"" : $"Expected tabindex = {index}, but was \"{val ?? "none"}\"", isSkipped);
-        }
+            => Wait(loc, "to.have.attribute.value", not, timeoutMsGetter, isSkipped,
+                val => not ? $"Expected tabindex not to be {index}, but was \"{val}\"" : $"Expected tabindex = {index}, but was \"{val}\"",
+                text: () => One(index.ToString(System.Globalization.CultureInfo.InvariantCulture)), arg: "tabindex");
 
         // Helpers
         public static CheckOperation PwOp(bool isSkipped, Func<Task> fn, string defaultFail)

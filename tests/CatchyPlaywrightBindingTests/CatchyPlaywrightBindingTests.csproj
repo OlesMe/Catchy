@@ -3,7 +3,7 @@
   <!-- No browser: checks that the installed Playwright still has the internal API Catchy.Playwright binds to.
        Runs in CI with the pinned version and in the scheduled "Playwright latest" workflow with the newest one. -->
   <PropertyGroup>
-	<TargetFramework>net8.0</TargetFramework>
+	<TargetFramework>net10.0</TargetFramework>
 	<Nullable>enable</Nullable>
 	<ImplicitUsings>enable</ImplicitUsings>
 	<IsTestProject>true</IsTestProject>
