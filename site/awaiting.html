@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Awaiting assertions: Catchy</title>
+  <meta name="description" content="Why every Catchy assertion chain is awaited, and the two analyzer rules that catch a missing await and soft assertions in detached async code.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="compare.html">Compared</a>
+    <a href="awaiting.html" aria-current="page">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Awaiting assertions</h1>
+  <p class="sub">Every chain is awaited, and the analyzer in the package warns when one is not.</p>
+
+  <h2>Why a chain is awaited</h2>
+  <p>A chain such as <code>Assert.That(value).IsNotNull().And().IsNotEmpty()</code> only builds a pipeline of checks. The checks run when the chain is awaited. Awaiting is what lets a check wait for something, retry, or write a log or trace through an async hook, without blocking a thread.</p>
+  <p>The consequence is that a chain that is not awaited asserts nothing:</p>
+<pre><code>Assert.That(value).IsNotNull();         // builds a pipeline, runs nothing
+
+await Assert.That(value).IsNotNull();   // runs the check</code></pre>
+
+  <h2>CATCHY001: chain not awaited</h2>
+  <p>The analyzer ships inside the <code>Catchy</code> package, so it is active in every project that references it, with nothing to install or configure. It reports a warning on a chain that is neither awaited nor consumed, and has a code fix that adds the <code>await</code>.</p>
+<pre><code>// warning CATCHY001: no assertion runs
+Assert.That(value).IsNotNull();</code></pre>
+  <p>To make it a build error, raise its severity in <code>.editorconfig</code>:</p>
+<pre><code>[*.cs]
+dotnet_diagnostic.CATCHY001.severity = error</code></pre>
+
+  <h2>CATCHY002: soft assertion in detached async code</h2>
+  <p>Ambient soft assertions keep their failures in state that flows with the test's async context. Code that leaves that flow, such as <code>Task.Run</code> or <code>Parallel.ForEach</code>, can lose it. The analyzer warns about an ambient soft assertion in such code; use an explicit soft asserter instance there. The <a href="https://github.com/OlesMe/Catchy/blob/main/docs/USAGE_GUIDE.md">usage guide</a> describes the ambient context, dependency injection and explicit instances.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Severity</th><th>Reports</th></tr></thead>
+    <tbody>
+      <tr><td><code>CATCHY001</code></td><td>Warning</td><td>An assertion chain that is not awaited. Code fix: adds <code>await</code>.</td></tr>
+      <tr><td><code>CATCHY002</code></td><td>Warning</td><td>An ambient soft assertion in <code>Task.Run</code>, <code>Parallel.ForEach</code> and similar detached async code.</td></tr>
+    </tbody>
+  </table>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>

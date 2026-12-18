@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Failure messages: Catchy</title>
+  <meta name="description" content="What a failed Catchy assertion prints: the chain as written, the check that failed, the reason, a diff and the source line.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="failures.html" aria-current="page">Failure messages</a>
+    <a href="compare.html">Compared</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>
+
+  <h1 class="page">Failure messages</h1>
+  <p class="sub">The outputs are from real runs. Only the file and test names, and the <code>Stateless.</code> prefix of the entry point, are shortened.</p>
+
+  <p>A failure message has up to four parts: the chain as it was written, the check that failed, the reason given with <code>Because</code>, and the source file and line. Strings get a diff that points at the first difference.</p>
+
+  <h2>A value</h2>
+<pre><code>await Assert.That(user.Name).Is("Alice");</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That(user.Name).Is("Alice")
+
+Expected "Bob" to equal "Alice" (Ordinal)
+  Diff at index 0:
+  expected: Alice
+  actual:   Bob
+            ^
+
+Source   : UserTests.cs:7 (Name_is_alice)</code></pre>
+  <p>The first line is the chain exactly as written, so the failing statement is recognisable without opening the file. The last line is the file, line and method.</p>
+
+  <h2>A chain: which check failed</h2>
+<pre><code>await Assert.That(tags).Contains("a").And().HasCount(3);</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That(tags).Contains("a").And().HasCount(3)
+
+Failed   : .And().HasCount(3)
+Expected 3 item(s), but had 2: ["a", "b"]
+
+Source   : TagTests.cs:8 (Tags_have_three_items)</code></pre>
+  <p>In a chain of several checks the <code>Failed</code> line names the one that did not hold. A collection check that fails on a count shows the items the collection had, cut after ten.</p>
+
+  <h2>A reason</h2>
+<pre><code>await Assert.That(user.Age).IsAtLeast(18).Because("only adults can order");</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That(user.Age).IsAtLeast(18).Because("only adults can order")
+
+Because  : only adults can order
+Expected 17 to be >= 18
+
+Source   : OrderTests.cs:9 (Adults_only)</code></pre>
+
+  <h2>A string with a small difference</h2>
+<pre><code>await Assert.That("Hello, wrld").Is("Hello, world");</code></pre>
+<pre class="out"><code>Assertion failed:
+  Assert.That("Hello, wrld").Is("Hello, world")
+
+Expected "Hello, wrld" to equal "Hello, world" (Ordinal)
+  Diff at index 8:
+  expected: Hello, world
+  actual:   Hello, wrld
+                    ^
+
+Source   : GreetingTests.cs:10 (Greeting_is_spelled_right)</code></pre>
+
+  <p>The same assertions in other libraries are on the <a href="compare.html">comparison page</a>.</p>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>

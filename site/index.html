@@ -6,76 +6,18 @@
   <title>Catchy: async fluent assertions for .NET</title>
   <meta name="description" content="Async-native fluent assertion library for .NET: real soft assertions that cross steps and helpers, observability hooks, and typed assertion surfaces generated from your own types.">
   <link rel="icon" href="icon.png" type="image/png">
-  <style>
-    :root {
-      color-scheme: light;
-      --paper: #fbf7ef;
-      --surface: #fffdf8;
-      --text: #2a2118;
-      --muted: #6b5d4d;
-      --border: #e8dccb;
-      --accent: #b4510a;
-      --accent-strong: #8f3f06;
-      --accent-soft: #fdeacb;
-      --code: #f3ead9;
-      --pass: #3f7d12;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--paper);
-      color: var(--text);
-      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-    a { color: var(--accent); }
-    a:hover { color: var(--accent-strong); }
-    main { max-width: 60rem; margin: 0 auto; padding: 2.5rem 1rem 3rem; }
-    /* The drawings are on a white sheet: multiplied with the paper, the white becomes the paper and the pencil stays. */
-    img.drawing { mix-blend-mode: multiply; display: block; height: auto; }
-    header { text-align: center; }
-    header img { width: min(20rem, 70%); margin: 0 auto; }
-    h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: .25rem 0 .5rem; letter-spacing: -.01em; }
-    .lead { margin: 0 auto; max-width: 38rem; color: var(--muted); font-size: 1.15rem; text-wrap: balance; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin: 1.75rem 0 0; }
-    .button {
-      display: inline-block; padding: .65rem 1.2rem; border-radius: .6rem; border: 1px solid var(--accent);
-      color: var(--accent); text-decoration: none; font-weight: 600;
-    }
-    .button.primary { background: var(--accent); color: #fff; }
-    .button:hover { border-color: var(--accent-strong); }
-    .button.primary:hover { background: var(--accent-strong); color: #fff; }
-    h2 { font-size: 1.35rem; margin: 3rem 0 1rem; }
-    pre {
-      margin: 0 0 1rem; padding: .9rem 1rem; overflow-x: auto; background: var(--code);
-      border: 1px solid var(--border); border-radius: .6rem; font-size: .92rem; line-height: 1.5;
-    }
-    code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
-    p code, li code, td code { font-size: .9em; background: var(--accent-soft); padding: .05em .3em; border-radius: .25em; }
-    pre code { background: none; padding: 0; }
-    .install { max-width: 38rem; margin: 2rem auto 0; text-align: left; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; padding: 1rem 1.1rem; }
-    .card h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
-    .card p { margin: 0; color: var(--muted); }
-    .split { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 1.5rem; align-items: center; }
-    .split p { margin: 0 0 1rem; }
-    .split img { width: 100%; }
-    .split > * { min-width: 0; }
-    @media (max-width: 40rem) { .split { grid-template-columns: minmax(0, 1fr); } .split img { max-width: 14rem; margin: 0 auto; } }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); }
-    th, td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { font-size: .85rem; color: var(--muted); font-weight: 600; }
-    tr:last-child td { border-bottom: 0; }
-    .note { background: var(--accent-soft); border-radius: .75rem; padding: 1rem 1.1rem; margin-top: 3rem; }
-    .note h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
-    .note p { margin: 0; }
-    footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: .9rem; }
-  </style>
+  <link rel="stylesheet" href="site.css">
+
 </head>
 <body>
 <main>
-  <header>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="failures.html">Failure messages</a>
+    <a href="compare.html">Compared</a>
+    <a href="awaiting.html">Awaiting</a>
+    <a href="runners.html">Runners and targets</a>
+  </nav>  <header>
     <img class="drawing" src="cat-chy-bug-catch-1.png" width="441" height="441" alt="Cat Chy, an orange tabby, holding a green bug">
     <h1>Catchy</h1>
     <p class="lead">Async-native fluent assertions for .NET: real soft assertions, observability hooks, and assertion surfaces generated from your own types.</p>
