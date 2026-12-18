@@ -41,7 +41,7 @@ namespace Catchy
             var p = a.NewPipeline(
                         asserterExpr: aExpr,
                         methodName: "That",
-                        genericType: typeof(T),
+                        genericType: typeof(T), // the caller wrote it: T cannot be inferred from an object
                         valueExpr: vExpr,
                         file: file, line: line, member: member);
             if (value is null || value is T)

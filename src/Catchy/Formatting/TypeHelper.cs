@@ -48,7 +48,7 @@ namespace Catchy.Sdk
             if (def == typeof(Nullable<>))
                 return FriendlyName(type.GetGenericArguments()[0]) + "?";
 
-            #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_1_OR_GREATER || NET5_0_OR_GREATER
+            #if !NETSTANDARD2_0
             if (def == typeof(Span<>) || def == typeof(ReadOnlySpan<>))
             {
                 var name = def.Name.StartsWith("ReadOnly") ? "ReadOnlySpan" : "Span";

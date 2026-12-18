@@ -17,7 +17,6 @@ namespace Catchy
             var p = a.NewPipeline(
                         asserterExpr: aExpr,
                         methodName: "That",
-                        genericType: typeof(T),
                         valueExpr: vExpr,
                         file: file, line: line, member: member);
             return new ValueAssertions<Func<Task<T>>>(p, func);

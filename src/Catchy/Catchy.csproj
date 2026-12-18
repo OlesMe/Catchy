@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-	<TargetFrameworks>netstandard2.0;net5.0;net6.0;net7.0;net8.0;net9.0</TargetFrameworks>
+	<TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
 	<LangVersion>14</LangVersion>
 	<Nullable>enable</Nullable>
 	<ImplicitUsings>enable</ImplicitUsings>
 	<AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-	<SuppressTfmSupportBuildWarnings Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'net5.0' or '$(TargetFramework)' == 'net6.0' or '$(TargetFramework)' == 'net7.0'">true</SuppressTfmSupportBuildWarnings>
+	<SuppressTfmSupportBuildWarnings Condition="'$(TargetFramework)' == 'netstandard2.0'">true</SuppressTfmSupportBuildWarnings>
 	<NoWarn>$(NoWarn);NU1701;NU1702</NoWarn>
 	<AssemblyName>Catchy</AssemblyName>
 	<RootNamespace>Catchy</RootNamespace>
@@ -13,20 +13,26 @@
 	<PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
-	<NoWarn>$(NoWarn)</NoWarn>
-  </PropertyGroup>
+  <!-- Polyfills are for the APIs netstandard2.0 lacks (OverloadResolutionPriority also for net8.0); the newer targets use the framework's. -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+	<Compile Remove="Polyfills\**" />
+  </ItemGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
-	<SuppressTfmSupportBuildWarnings>false</SuppressTfmSupportBuildWarnings>
-  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+	<Compile Include="Polyfills\OverloadResolutionPriorityAttribute.cs" />
+  </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'net5.0' or '$(TargetFramework)' == 'net6.0' or '$(TargetFramework)' == 'net7.0'">
+  <!-- Code for types and members that netstandard2.0 does not have (Int128, DateOnly, TimeOnly). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+	<Compile Remove="Net\**" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
 	<PackageReference Include="System.Text.Json" Version="8.0.5" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
-	<PackageReference Include="System.Text.Json" Version="10.0.14" />
+	<PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

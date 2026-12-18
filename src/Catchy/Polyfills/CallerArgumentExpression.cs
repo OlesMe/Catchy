@@ -1,4 +1,3 @@
-#if !NET5_0_OR_GREATER
 namespace System.Runtime.CompilerServices
 {
     [AttributeUsage(AttributeTargets.Parameter, Inherited = false)]
@@ -7,4 +6,3 @@ namespace System.Runtime.CompilerServices
         public string ParameterName { get; } = parameterName;
     }
 }
-#endif

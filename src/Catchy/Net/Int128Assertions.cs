@@ -1,4 +1,3 @@
-#if NET7_0_OR_GREATER
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Catchy.Sdk;
@@ -54,4 +53,3 @@ namespace Catchy
             => new(a.NewPipeline(asserterExpr: aExpr, methodName: "That", valueExpr: vExpr, file: file, line: line, member: member), value);
     }
 }
-#endif
