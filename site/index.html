@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catchy: async fluent assertions for .NET</title>
+  <meta name="description" content="Async-native fluent assertion library for .NET: real soft assertions that cross steps and helpers, observability hooks, and typed assertion surfaces generated from your own types.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fbf7ef;
+      --surface: #fffdf8;
+      --text: #2a2118;
+      --muted: #6b5d4d;
+      --border: #e8dccb;
+      --accent: #b4510a;
+      --accent-strong: #8f3f06;
+      --accent-soft: #fdeacb;
+      --code: #f3ead9;
+      --pass: #3f7d12;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-strong); }
+    main { max-width: 60rem; margin: 0 auto; padding: 2.5rem 1rem 3rem; }
+    /* The drawings are on a white sheet: multiplied with the paper, the white becomes the paper and the pencil stays. */
+    img.drawing { mix-blend-mode: multiply; display: block; height: auto; }
+    header { text-align: center; }
+    header img { width: min(20rem, 70%); margin: 0 auto; }
+    h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; margin: .25rem 0 .5rem; letter-spacing: -.01em; }
+    .lead { margin: 0 auto; max-width: 38rem; color: var(--muted); font-size: 1.15rem; text-wrap: balance; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin: 1.75rem 0 0; }
+    .button {
+      display: inline-block; padding: .65rem 1.2rem; border-radius: .6rem; border: 1px solid var(--accent);
+      color: var(--accent); text-decoration: none; font-weight: 600;
+    }
+    .button.primary { background: var(--accent); color: #fff; }
+    .button:hover { border-color: var(--accent-strong); }
+    .button.primary:hover { background: var(--accent-strong); color: #fff; }
+    h2 { font-size: 1.35rem; margin: 3rem 0 1rem; }
+    pre {
+      margin: 0 0 1rem; padding: .9rem 1rem; overflow-x: auto; background: var(--code);
+      border: 1px solid var(--border); border-radius: .6rem; font-size: .92rem; line-height: 1.5;
+    }
+    code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+    p code, li code, td code { font-size: .9em; background: var(--accent-soft); padding: .05em .3em; border-radius: .25em; }
+    pre code { background: none; padding: 0; }
+    .install { max-width: 38rem; margin: 2rem auto 0; text-align: left; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; padding: 1rem 1.1rem; }
+    .card h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
+    .card p { margin: 0; color: var(--muted); }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 1.5rem; align-items: center; }
+    .split p { margin: 0 0 1rem; }
+    .split img { width: 100%; }
+    .split > * { min-width: 0; }
+    @media (max-width: 40rem) { .split { grid-template-columns: minmax(0, 1fr); } .split img { max-width: 14rem; margin: 0 auto; } }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); }
+    th, td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .note { background: var(--accent-soft); border-radius: .75rem; padding: 1rem 1.1rem; margin-top: 3rem; }
+    .note h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+    .note p { margin: 0; }
+    footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="drawing" src="cat-chy-bug-catch-1.png" width="441" height="441" alt="Cat Chy, an orange tabby, holding a green bug">
+    <h1>Catchy</h1>
+    <p class="lead">Async-native fluent assertions for .NET: real soft assertions, observability hooks, and assertion surfaces generated from your own types.</p>
+    <div class="actions">
+      <a class="button primary" href="https://www.nuget.org/packages/Catchy">NuGet</a>
+      <a class="button" href="https://github.com/OlesMe/Catchy/blob/main/docs/USAGE_GUIDE.md">Usage guide</a>
+      <a class="button" href="https://github.com/OlesMe/Catchy">GitHub</a>
+    </div>
+    <div class="install">
+<pre><code>dotnet add package Catchy
+dotnet add package Catchy.XUnit   # or .NUnit, .TUnit, ...</code></pre>
+    </div>
+  </header>
+
+  <h2>A quick look</h2>
+<pre><code>using Catchy;
+using static Catchy.Stateless;
+
+await Assert.That(user.Name).IsNotNull();
+await Assert.That(order.Total).IsGreaterThan(0m).Because("free orders go through promotions");
+await Assert.That(tags).Contains("urgent").And().HasCount(3);</code></pre>
+  <p>Every chain is awaited; the analyzer in the package warns (<code>CATCHY001</code>) when one is not.</p>
+
+  <h2>Soft assertions that cross steps</h2>
+  <div class="split">
+    <div>
+      <p>Soft failures are collected and reported together after the test. Hard and soft assertions can be mixed in one test, and the failure state travels across helpers and step definitions through the ambient context, dependency injection, or an explicit instance. This is not scoped exception aggregation.</p>
+<pre><code>using Catchy;
+using static Catchy.Ambient;
+
+await Assert.That(order.Id).IsGreaterThan(0);           // hard
+await Assert.Soft.That(order.Total).IsGreaterThan(0m);  // soft
+await Assert.Soft.That(order.Status).IsNotEmpty();      // soft</code></pre>
+      <p>A hard assertion stops the test; soft failures are reported together after it.</p>
+    </div>
+    <img class="drawing" src="cat-chy-checklist-pass-1.png" width="573" height="430" alt="Cat Chy ticking a checklist">
+  </div>
+
+  <h2>Why Catchy</h2>
+  <div class="grid">
+    <div class="card"><h3>Async-native</h3><p>Every chain is awaited, so logs, traces or other output attach through async hooks without threading workarounds.</p></div>
+    <div class="card"><h3>Real soft assertions</h3><p>Soft and hard assertions interleave; the failure state passes through ambient context, DI or an explicit instance.</p></div>
+    <div class="card"><h3>No IntelliSense pollution</h3><p><code>Assert.That(value)</code>, not <code>.Should()</code> on every type.</p></div>
+    <div class="card"><h3>Generated extensibility</h3><p>Put <code>[Assertable]</code> on your type and a typed assertion surface is generated at compile time.</p></div>
+    <div class="card"><h3>Trailing modifiers</h3><p><code>.Because("reason").IgnoringCase()</code> after the assertion reads like a sentence.</p></div>
+    <div class="card"><h3>Conflict-free aliases</h3><p>Built-in <code>Check</code> and <code>Verify</code>, and your own names when those clash.</p></div>
+  </div>
+
+  <h2>Packages</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Package</th><th>For</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://www.nuget.org/packages/Catchy">Catchy</a></td><td>The assertions, hooks and the source generator</td></tr>
+      <tr><td><code>Catchy.XUnit</code>, <code>Catchy.XUnit2</code></td><td>xUnit v3 and xUnit v2: one asserter per test, flushed after it</td></tr>
+      <tr><td><code>Catchy.NUnit</code>, <code>Catchy.MSTest</code>, <code>Catchy.TUnit</code></td><td>The same for NUnit, MSTest and TUnit</td></tr>
+      <tr><td><code>Catchy.ReqnrollPlugin</code></td><td>Soft assertions across the steps of a Reqnroll scenario</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Documentation</h2>
+  <ul>
+    <li><a href="https://github.com/OlesMe/Catchy/blob/main/docs/USAGE_GUIDE.md">Usage guide</a></li>
+    <li><a href="https://github.com/OlesMe/Catchy/blob/main/docs/extensibility-guide.md">Extensibility guide</a></li>
+    <li><a href="https://github.com/OlesMe/Catchy/blob/main/samples/README.md">Samples</a></li>
+    <li><a href="https://github.com/OlesMe/Catchy/blob/main/tests/CatchyBenchmarks/README.md">Benchmarks</a> against FluentAssertions, Shouldly, NUnit and xUnit</li>
+    <li><a href="https://github.com/OlesMe/Catchy/blob/main/CONTRIBUTING.md">Contributing</a></li>
+  </ul>
+
+  <div class="note">
+    <h2>Status</h2>
+    <p>Early-stage, before 1.0: the API will change. <a href="https://github.com/OlesMe/Catchy/discussions">Open a discussion</a> before writing code so the direction is agreed first; issues and pull requests are welcome.</p>
+  </div>
+
+  <footer>MIT licence · <a href="https://github.com/OlesMe/Catchy">github.com/OlesMe/Catchy</a></footer>
+</main>
+</body>
+</html>
