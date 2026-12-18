@@ -154,11 +154,7 @@ namespace Catchy
         public ValueAssertions<TValue> With(Action<AssertionInfo> callback,
             [CallerArgumentExpression(nameof(callback))] string? callbackExpr = null)
             => With(info => { callback(info);
-#if !NETSTANDARD2_1_OR_GREATER && !NET5_0_OR_GREATER
                 return default;
-#else
-                return ValueTask.CompletedTask;
-#endif
             }, callbackExpr);
 
         public ValueAssertions<TValue> Because(string reason, __._ _ = default,

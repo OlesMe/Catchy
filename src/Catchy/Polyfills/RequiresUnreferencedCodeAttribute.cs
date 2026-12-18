@@ -1,5 +1,3 @@
-﻿#if !NET5_0_OR_GREATER
-
 namespace System.Diagnostics.CodeAnalysis
 {
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Constructor | AttributeTargets.Method, Inherited = false)]
@@ -8,4 +6,3 @@ namespace System.Diagnostics.CodeAnalysis
         public string Message { get; } = message;
     }
 }
-#endif
