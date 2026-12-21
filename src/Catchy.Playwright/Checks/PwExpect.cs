@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -14,134 +14,135 @@ namespace Catchy.Sdk
         public bool? IgnoreCase { get; init; }
     }
 
-    /// <summary>What <see cref="PwExpect"/> passes to Playwright's <c>Expect</c> for one expression.</summary>
+    /// <summary>What <see cref="PwExpect"/> evaluates for one expression.</summary>
     public sealed class PwExpectOptions
     {
         public bool IsNot { get; init; }
+        /// <summary>The time to wait; null is Playwright's default for <c>Expect</c> (5 seconds unless <c>Assertions.SetDefaultExpectTimeout</c> changed it).</summary>
         public float? TimeoutMs { get; init; }
         public IReadOnlyList<PwExpectedText>? ExpectedText { get; init; }
         public float? ExpectedNumber { get; init; }
-        /// <summary>A value compared in the browser (<c>to.have.property</c>), serialized the way Playwright serializes it.</summary>
+        /// <summary>A value compared in the browser (<c>to.have.property</c>), or the template of <c>to.match.aria</c>.</summary>
         public object? ExpectedValue { get; init; }
         public object? ExpressionArg { get; init; }
         public bool UseInnerText { get; init; }
     }
 
     /// <summary>
-    /// Playwright's answer to an expectation: whether it matched, the value the browser had, and the call log. The
-    /// browser waited for it (re-resolving the locator) up to the timeout.
+    /// The answer to an expectation: whether it held (<see cref="Passed"/>), and when it did not, the value the browser had
+    /// (<see cref="Received"/>, when there is one to read) and Playwright's own message.
     /// </summary>
     public sealed record PwExpectResult(bool Matches, bool IsNot, object? Received, IReadOnlyList<string> Log, string? ErrorMessage)
     {
-        /// <summary>Whether the expectation held: Playwright reports a negated one (<see cref="PwExpectOptions.IsNot"/>) as not matched when it holds.</summary>
+        /// <summary>Whether <see cref="Received"/> was read: a state such as visible has no value to show.</summary>
+        public bool ReceivedKnown { get; init; }
+
+        /// <summary>Whether the expectation held: a negated one (<see cref="PwExpectOptions.IsNot"/>) is reported as not matched when it holds.</summary>
         public bool Passed => Matches != IsNot;
     }
 
     /// <summary>
     /// Playwright's <c>Expect</c> without its exception: the expression (<c>"to.be.visible"</c>, <c>"to.have.text"</c>,
-    /// <c>"to.have.property"</c>, ...) is evaluated inside the browser, which waits and re-resolves the locator, and the
-    /// result comes back with the value the browser saw, for a message of the caller's own and for soft mode.
+    /// <c>"to.have.property"</c>, ...) is evaluated by the public <c>Assertions.Expect</c>, which waits in the way Playwright does
+    /// and resolves the locator again on every attempt, and the result says whether it held. When it did not, the value the
+    /// browser had is read by one script of our own (<see cref="PwBrowser"/>) for a message of the caller's own and for soft mode.
     /// </summary>
     /// <remarks>
-    /// The path is internal to Playwright (<c>Locator.ExpectAsync</c>, <c>Frame.ExpectAsync</c>, <c>FrameExpectOptions</c>,
-    /// <c>FrameExpectResult</c>) and is reached through <c>UnsafeAccessor</c>: the members are named in the code and
-    /// resolved by the runtime when they are first called, without reflection. A Playwright version without one of them
-    /// fails with a message naming the member instead of falling back to something else. Needs .NET 10, which can name
-    /// types that are not visible to the compiler.
+    /// Only Playwright's public API is used, so a Playwright version needs nothing from this package. Text that is compared as it
+    /// is (<c>NormalizeWhiteSpace</c> false), which <c>Expect</c> cannot do for text, is read by our script and compared here.
     /// </remarks>
     public static class PwExpect
     {
-        /// <summary>
-        /// Throws when the installed Playwright lacks a member of the internal Expect path that needs no browser (the
-        /// options, the expected text, the result, the static helpers); for a test that guards the binding. The two
-        /// <c>ExpectAsync</c> calls and the task's result are reached when a browser runs.
-        /// </summary>
-        public static void EnsureAvailable() => Bound(() =>
+        /// <summary>Playwright's expect timeout when nothing sets one; used by the checks that poll. <c>Assertions.SetDefaultExpectTimeout</c> cannot be read.</summary>
+        public const float DefaultTimeoutMs = 5000;
+
+        /// <summary>Evaluates <paramref name="expression"/> for <paramref name="locator"/>.</summary>
+        public static async Task<PwExpectResult> OnLocatorAsync(ILocator locator, string expression, PwExpectOptions options)
         {
-            var text = Internals.NewText();
-            Internals.SetString(text, "a");
-            Internals.SetRegexSource(text, "a");
-            Internals.SetRegexFlags(text, "i");
-            Internals.SetMatchSubstring(text, true);
-            Internals.SetIgnoreCase(text, true);
-            Internals.SetNormalizeWhiteSpace(text, true);
+            ArgumentNullException.ThrowIfNull(locator);
+            ArgumentNullException.ThrowIfNull(options);
+            if (expression == "to.have.text" && options.ExpectedText is [{ NormalizeWhiteSpace: false } raw])
+                return await RawTextAsync(locator, raw, options).ConfigureAwait(false);
 
-            var options = Internals.NewOptions();
-            Internals.SetIsNot(options, false);
-            Internals.SetTimeout(options, 1f);
-            Internals.SetExpectedNumber(options, 1f);
-            Internals.SetExpectedValue(options, Internals.SerializedArgument(null, "a"));
-            Internals.SetExpressionArg(options, "a");
-            Internals.SetUseInnerText(options, false);
-            Internals.SetExpectedText(options, TextArray([text]));
-
-            var result = Internals.NewResult();
-            Internals.SetMatches(result, true);
-            Internals.SetReceived(result, "a");
-            Internals.SetLog(result, ["a"]);
-            Internals.SetErrorMessage(result, "a");
-            _ = ReadResult(result, false);
-
-            _ = DefaultTimeoutMs;
-            _ = UrlAgainstBase("http://localhost", "/");
-            return 0;
-        });
-
-        /// <summary>Evaluates <paramref name="expression"/> for <paramref name="locator"/>; <paramref name="title"/> names the call in the trace.</summary>
-        public static async Task<PwExpectResult> OnLocatorAsync(ILocator locator, string expression, PwExpectOptions options, string? title = null)
-        {
-            RequirePlaywright(locator, "Microsoft.Playwright.Core.Locator", nameof(locator), "a locator");
-            var task = Bound(() => Internals.LocatorExpect(locator, expression, Options(options), title));
-            return await ResultAsync(task, options.IsNot).ConfigureAwait(false);
+            try
+            {
+                await Assert(Assertions.Expect(locator), expression, options).ConfigureAwait(false);
+                return Result(options, passed: true, received: null, known: false, error: null);
+            }
+            catch (PlaywrightException e)
+            {
+                var kind = PwBrowser.KindOf(expression);
+                if (kind is null) return Result(options, passed: false, received: null, known: false, error: e.Message);
+                try
+                {
+                    var read = await PwBrowser.ReadAsync(locator, kind, options.ExpressionArg as string, options.UseInnerText).ConfigureAwait(false);
+                    return Result(options, passed: false, received: read.Value, known: true, error: e.Message);
+                }
+                catch (PlaywrightException)
+                {
+                    return Result(options, passed: false, received: null, known: false, error: e.Message);
+                }
+            }
         }
 
         /// <summary>
-        /// Evaluates <paramref name="expression"/> in <paramref name="frame"/>, for the element <paramref name="selector"/>
-        /// selects, or for the frame itself (<c>to.have.title</c>, <c>to.have.url</c>) when it is null.
+        /// Evaluates <paramref name="expression"/> (<c>to.have.title</c> or <c>to.have.url</c>) for <paramref name="frame"/>. A page's
+        /// main frame goes through <c>Expect</c> on the page, which also resolves a relative URL against the base URL of its context;
+        /// a child frame is polled here, and its URL is compared as it is.
         /// </summary>
-        public static async Task<PwExpectResult> OnFrameAsync(IFrame frame, string? selector, string expression, PwExpectOptions options)
+        public static async Task<PwExpectResult> OnFrameAsync(IFrame frame, string expression, PwExpectOptions options)
         {
-            RequirePlaywright(frame, "Microsoft.Playwright.Core.Frame", nameof(frame), "a frame");
-            var task = Bound(() => Internals.FrameExpect(frame, selector, expression, Options(options)));
-            return await ResultAsync(task, options.IsNot).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(frame);
+            ArgumentNullException.ThrowIfNull(options);
+            if (expression is not ("to.have.title" or "to.have.url")) throw new NotSupportedException($"PwExpect does not evaluate '{expression}' on a frame.");
+            var expected = options.ExpectedText is [var one] ? one : throw new ArgumentException("A title or a URL needs one expected text.", nameof(options));
+            Func<Task<string>> current = expression == "to.have.title" ? frame.TitleAsync : () => Task.FromResult(frame.Url);
+
+            if (frame.ParentFrame is null)
+            {
+                try
+                {
+                    await AssertPage(Assertions.Expect(frame.Page), expression, expected, options).ConfigureAwait(false);
+                    return Result(options, passed: true, received: null, known: false, error: null);
+                }
+                catch (PlaywrightException e)
+                {
+                    return Result(options, passed: false, received: await TryAsync(current).ConfigureAwait(false), known: true, error: e.Message);
+                }
+            }
+
+            var polled = await PwBrowser.PollAsync(current, text => Holds(text, expected, normalize: expression == "to.have.title"), options.IsNot, options.TimeoutMs).ConfigureAwait(false);
+            return Result(options, polled.Passed, polled.Last, known: true, polled.Error);
         }
 
         /// <summary>A received value as text for a message (a string as it is, anything else as JSON).</summary>
         public static string Format(object? received) => received switch
         {
             null => "null",
-            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.String } s => s.GetString() ?? "",
-            System.Text.Json.JsonElement e => e.GetRawText(),
+            JsonElement { ValueKind: JsonValueKind.String } s => s.GetString() ?? "",
+            JsonElement e => e.GetRawText(),
             _ => received.ToString() ?? "",
         };
 
-        /// <summary>Playwright's expect timeout when the chain sets none (<c>Assertions.SetDefaultExpectTimeout</c>, 5 seconds by default).</summary>
-        public static float DefaultTimeoutMs => Bound(() => Internals.DefaultTimeout(null));
-
-        /// <summary>The base URL <paramref name="context"/> was created with (<c>BaseURL</c> in its options), or null.</summary>
-        public static string? BaseUrlOf(IBrowserContext context)
-        {
-            RequirePlaywright(context, "Microsoft.Playwright.Core.BrowserContext", nameof(context), "a browser context");
-            return Bound(() => Internals.BaseUrl(context));
-        }
-
-        /// <summary><paramref name="url"/> resolved against a context's base URL, as Playwright's <c>ToHaveURLAsync</c> resolves it.</summary>
-        public static string UrlAgainstBase(string? baseUrl, string url) => Bound(() => Internals.ConstructUrl(null, baseUrl, url));
-
         /// <summary>
-        /// The failure in Playwright's own wording: <paramref name="message"/> (<c>"Locator expected to be visible"</c>,
-        /// negated for <paramref name="isNot"/>), the expected and received values when there is an expected one, and the
-        /// call log.
+        /// The failure: <paramref name="message"/> (<c>"Locator expected to be visible"</c>, negated for <paramref name="isNot"/>)
+        /// with the expected and received values when there is an expected one and a received one was read, then the call log of
+        /// Playwright's own message (all of it when it has no call log).
         /// </summary>
         public static string FailureMessage(string message, bool isNot, object? expected, PwExpectResult? result)
         {
             if (isNot) message = message.Replace("expected to", "expected not to");
-            if (result?.ErrorMessage is { } error) message += "\n" + error;
-            var log = result?.Log is { Count: > 0 } lines ? "\nCall log:\n" + string.Join("\n", lines) : "";
-            var text = expected is null
-                ? $"{message} {log}"
-                : $"{message} '{FormatExpected(expected)}'\nBut was: '{Format(result?.Received)}' {log}";
-            return text.Trim();
+            if (expected is not null && result is { ReceivedKnown: true })
+                return $"{message} '{FormatExpected(expected)}'\nBut was: '{Format(result.Received)}'{Detail(result.ErrorMessage)}";
+            return $"{message}{Detail(result?.ErrorMessage)}".Trim();
+        }
+
+        // The part of Playwright's message that is not ours: what it did while it waited. Its first lines differ between versions.
+        private static string Detail(string? error)
+        {
+            if (string.IsNullOrWhiteSpace(error)) return "";
+            var at = error.IndexOf("Call log:", StringComparison.Ordinal);
+            return "\n" + (at >= 0 ? error[at..] : error).TrimEnd();
         }
 
         private static string FormatExpected(object expected) => expected switch
@@ -152,169 +153,124 @@ namespace Catchy.Sdk
             _ => expected.ToString() ?? "",
         };
 
-        // An accessor does not check the type of the object it is given, so an object that is not Playwright's own (an
-        // implementation of the interface written for a test) is refused before any accessor sees it.
-        private static void RequirePlaywright(object target, string typeName, string parameter, string what)
+        private static PwExpectResult Result(PwExpectOptions o, bool passed, object? received, bool known, string? error)
+            => new(passed != o.IsNot, o.IsNot, received, [], error) { ReceivedKnown = known };
+
+        private static async Task<string?> TryAsync(Func<Task<string>> read)
         {
-            var type = target.GetType();
-            if (type.FullName != typeName || type.Assembly != typeof(IPage).Assembly)
-                throw new ArgumentException($"PwExpect needs {what} created by Playwright, not {type.FullName}.", parameter);
+            try { return await read().ConfigureAwait(false); }
+            catch (PlaywrightException) { return null; }
         }
 
-        // A member of Playwright's internal API that the installed version lacks surfaces when its accessor is first
-        // called; the message names the member and the version.
-        private static T Bound<T>(Func<T> use)
+        // Text compared as it is: Expect always normalizes white space in text, so the script reads it and the comparison is here.
+        private static async Task<PwExpectResult> RawTextAsync(ILocator locator, PwExpectedText expected, PwExpectOptions options)
         {
-            try
+            var polled = await PwBrowser.PollAsync(
+                async () => await PwBrowser.ReadAsync(locator, "text", innerText: options.UseInnerText).ConfigureAwait(false),
+                reading => reading.Count == 1 && reading.Value.ValueKind == JsonValueKind.String && Holds(reading.Value.GetString()!, expected, normalize: false),
+                options.IsNot, options.TimeoutMs).ConfigureAwait(false);
+            var error = polled.Error ?? (polled.Last.Count > 1 ? $"strict mode violation: the locator resolved to {polled.Last.Count} elements" : null);
+            return Result(options, polled.Passed, polled.Last.Value.ValueKind == JsonValueKind.Undefined ? null : polled.Last.Value, known: true, error);
+        }
+
+        private static bool Holds(string text, PwExpectedText expected, bool normalize)
+        {
+            if (normalize) text = Regex.Replace(text, @"\s+", " ").Trim();
+            if (expected.Pattern is { } pattern) return pattern.IsMatch(text);
+            var comparison = expected.IgnoreCase == true ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var wanted = normalize ? Regex.Replace(expected.Text ?? "", @"\s+", " ").Trim() : expected.Text ?? "";
+            return expected.MatchSubstring ? text.Contains(wanted, comparison) : string.Equals(text, wanted, comparison);
+        }
+
+        // ---- Expect, by the public API
+
+        private static Task Assert(ILocatorAssertions positive, string expression, PwExpectOptions o)
+        {
+            var e = o.IsNot ? positive.Not : positive;
+            var t = o.TimeoutMs;
+            var texts = o.ExpectedText;
+            return expression switch
             {
-                return use();
-            }
-            catch (Exception e) when (e is MissingMemberException or TypeLoadException)
+                "to.be.visible" => e.ToBeVisibleAsync(new() { Timeout = t }),
+                "to.be.hidden" => e.ToBeHiddenAsync(new() { Timeout = t }),
+                "to.be.attached" => e.ToBeAttachedAsync(new() { Timeout = t }),
+                "to.be.enabled" => e.ToBeEnabledAsync(new() { Timeout = t }),
+                "to.be.disabled" => e.ToBeDisabledAsync(new() { Timeout = t }),
+                "to.be.editable" => e.ToBeEditableAsync(new() { Timeout = t }),
+                "to.be.empty" => e.ToBeEmptyAsync(new() { Timeout = t }),
+                "to.be.focused" => e.ToBeFocusedAsync(new() { Timeout = t }),
+                "to.be.checked" => e.ToBeCheckedAsync(new() { Timeout = t, Checked = CheckedOf(o.ExpectedValue) }),
+                "to.be.in.viewport" => e.ToBeInViewportAsync(new() { Timeout = t, Ratio = o.ExpectedNumber }),
+                "to.have.text" => Text(e, One(texts), o),
+                "to.have.text.array" => e.ToHaveTextAsync(Strings(texts), new() { Timeout = t, IgnoreCase = One(texts).IgnoreCase, UseInnerText = o.UseInnerText }),
+                "to.have.value" => Value(e, One(texts), t),
+                "to.have.values" => e.ToHaveValuesAsync(Strings(texts), new() { Timeout = t }),
+                "to.have.attribute.value" => Attribute(e, Arg(o), One(texts), t),
+                "to.have.attribute" => e.ToHaveAttributeAsync(Arg(o), new Regex(".*", RegexOptions.Singleline), new() { Timeout = t }),
+                "to.have.class" => One(texts).Pattern is { } classPattern ? e.ToHaveClassAsync(classPattern, new() { Timeout = t }) : e.ToHaveClassAsync(One(texts).Text!, new() { Timeout = t }),
+                "to.contain.class" => e.ToContainClassAsync(One(texts).Text!, new() { Timeout = t }),
+                "to.have.css" => One(texts).Pattern is { } cssPattern ? e.ToHaveCSSAsync(Arg(o), cssPattern, new() { Timeout = t }) : e.ToHaveCSSAsync(Arg(o), One(texts).Text!, new() { Timeout = t }),
+                "to.have.id" => One(texts).Pattern is { } idPattern ? e.ToHaveIdAsync(idPattern, new() { Timeout = t }) : e.ToHaveIdAsync(One(texts).Text!, new() { Timeout = t }),
+                "to.have.count" => e.ToHaveCountAsync((int)(o.ExpectedNumber ?? throw new ArgumentException("A count needs ExpectedNumber.", nameof(o))), new() { Timeout = t }),
+                "to.have.property" => e.ToHaveJSPropertyAsync(Arg(o), o.ExpectedValue!, new() { Timeout = t }),
+                "to.have.role" => e.ToHaveRoleAsync(Enum.Parse<AriaRole>(One(texts).Text!, ignoreCase: true), new() { Timeout = t }),
+                "to.have.accessible.name" => One(texts).Pattern is { } namePattern ? e.ToHaveAccessibleNameAsync(namePattern, new() { Timeout = t }) : e.ToHaveAccessibleNameAsync(One(texts).Text!, new() { Timeout = t, IgnoreCase = One(texts).IgnoreCase }),
+                "to.have.accessible.description" => One(texts).Pattern is { } descriptionPattern ? e.ToHaveAccessibleDescriptionAsync(descriptionPattern, new() { Timeout = t }) : e.ToHaveAccessibleDescriptionAsync(One(texts).Text!, new() { Timeout = t, IgnoreCase = One(texts).IgnoreCase }),
+                "to.have.accessible.error.message" => e.ToHaveAccessibleErrorMessageAsync(One(texts).Text!, new() { Timeout = t }),
+                "to.match.aria" => e.ToMatchAriaSnapshotAsync((string)o.ExpectedValue!, new() { Timeout = t }),
+                _ => throw new NotSupportedException($"PwExpect does not evaluate '{expression}'."),
+            };
+        }
+
+        private static Task AssertPage(IPageAssertions positive, string expression, PwExpectedText x, PwExpectOptions o)
+        {
+            var e = o.IsNot ? positive.Not : positive;
+            if (expression == "to.have.title")
+                return x.Pattern is { } titlePattern ? e.ToHaveTitleAsync(titlePattern, new() { Timeout = o.TimeoutMs })
+                    : x.IgnoreCase == true ? e.ToHaveTitleAsync(AsPattern(x), new() { Timeout = o.TimeoutMs })
+                    : e.ToHaveTitleAsync(x.Text!, new() { Timeout = o.TimeoutMs });
+            return x.Pattern is { } urlPattern ? e.ToHaveURLAsync(urlPattern, new() { Timeout = o.TimeoutMs })
+                : e.ToHaveURLAsync(x.Text!, new() { Timeout = o.TimeoutMs, IgnoreCase = x.IgnoreCase });
+        }
+
+        private static Task Text(ILocatorAssertions e, PwExpectedText x, PwExpectOptions o)
+        {
+            if (x.MatchSubstring)
             {
-                throw new InvalidOperationException(
-                    "Catchy.Playwright waits through Playwright's internal Expect API, and Microsoft.Playwright " +
-                    $"{typeof(IPage).Assembly.GetName().Version} does not match it: {e.Message} " +
-                    "This Playwright version is not supported by this Catchy.Playwright version yet.", e);
+                var contain = new LocatorAssertionsToContainTextOptions { Timeout = o.TimeoutMs, UseInnerText = o.UseInnerText, IgnoreCase = x.IgnoreCase };
+                return x.Pattern is { } p ? e.ToContainTextAsync(p, contain) : e.ToContainTextAsync(x.Text!, contain);
             }
+
+            var have = new LocatorAssertionsToHaveTextOptions { Timeout = o.TimeoutMs, UseInnerText = o.UseInnerText, IgnoreCase = x.IgnoreCase };
+            return x.Pattern is { } pattern ? e.ToHaveTextAsync(pattern, have) : e.ToHaveTextAsync(x.Text!, have);
         }
 
-        private static object Options(PwExpectOptions o)
-        {
-            var target = Internals.NewOptions();
-            Internals.SetIsNot(target, o.IsNot);
-            Internals.SetTimeout(target, o.TimeoutMs);
-            if (o.ExpectedText is { } texts) Internals.SetExpectedText(target, TextArray(texts.Select(Text).ToList()));
-            if (o.ExpectedNumber is { } number) Internals.SetExpectedNumber(target, number);
-            if (o.ExpectedValue is not null) Internals.SetExpectedValue(target, Internals.SerializedArgument(null, o.ExpectedValue));
-            if (o.ExpressionArg is not null) Internals.SetExpressionArg(target, o.ExpressionArg);
-            Internals.SetUseInnerText(target, o.UseInnerText);
-            return target;
-        }
+        // A value is compared as it is; Expect's value check has no option for case, so a comparison that ignores it, or a substring, is a pattern.
+        private static Task Value(ILocatorAssertions e, PwExpectedText x, float? timeout)
+            => x.Pattern is null && x.IgnoreCase != true && !x.MatchSubstring
+                ? e.ToHaveValueAsync(x.Text!, new() { Timeout = timeout })
+                : e.ToHaveValueAsync(AsPattern(x), new() { Timeout = timeout });
 
-        private static object Text(PwExpectedText t)
-        {
-            var value = Internals.NewText();
-            if (t.Pattern is { } pattern)
-            {
-                Internals.SetRegexSource(value, pattern.ToString());
-                Internals.SetRegexFlags(value, RegexFlags(pattern.Options));
-            }
-            else
-            {
-                Internals.SetString(value, t.Text);
-            }
-            Internals.SetMatchSubstring(value, t.MatchSubstring);
-            Internals.SetNormalizeWhiteSpace(value, t.NormalizeWhiteSpace);
-            Internals.SetIgnoreCase(value, t.IgnoreCase);
-            return value;
-        }
+        private static Task Attribute(ILocatorAssertions e, string name, PwExpectedText x, float? timeout)
+            => x.Pattern is { } pattern
+                ? e.ToHaveAttributeAsync(name, pattern, new() { Timeout = timeout })
+                : e.ToHaveAttributeAsync(name, x.Text!, new() { Timeout = timeout, IgnoreCase = x.IgnoreCase });
 
-        // The array of Playwright's own text type, which the options hold: its element type is the one of its elements.
-        private static Array TextArray(IReadOnlyList<object> texts)
-        {
-            var array = Array.CreateInstance(texts[0].GetType(), texts.Count);
-            for (int i = 0; i < texts.Count; i++) array.SetValue(texts[i], i);
-            return array;
-        }
+        private static Regex AsPattern(PwExpectedText x)
+            => x.Pattern ?? new Regex(
+                (x.MatchSubstring ? "" : "^") + Regex.Escape(x.Text ?? "") + (x.MatchSubstring ? "" : "$"),
+                x.IgnoreCase == true ? RegexOptions.IgnoreCase : RegexOptions.None);
 
-        // The JavaScript flags for a .NET pattern, as Playwright's own conversion gives them.
-        private static string RegexFlags(RegexOptions options)
-            => (options.HasFlag(RegexOptions.IgnoreCase) ? "i" : "")
-             + (options.HasFlag(RegexOptions.Singleline) ? "s" : "")
-             + (options.HasFlag(RegexOptions.Multiline) ? "m" : "");
+        private static PwExpectedText One(IReadOnlyList<PwExpectedText>? texts)
+            => texts is { Count: > 0 } ? texts[0] : throw new ArgumentException("The expression needs an expected text.", nameof(texts));
 
-        private static async Task<PwExpectResult> ResultAsync(object expectTask, bool isNot)
-        {
-            var task = (Task)expectTask;
-            await task.ConfigureAwait(false);
-            // The task is a Task<FrameExpectResult>, a type that cannot be named here. Task<T> for any reference type T
-            // shares its code, so the finished task is read as a Task<object>, which yields the same result object.
-            var result = Unsafe.As<Task<object>>(task).Result;
-            return Bound(() => ReadResult(result, isNot));
-        }
+        private static List<string> Strings(IReadOnlyList<PwExpectedText>? texts)
+            => (texts ?? throw new ArgumentException("The expression needs expected texts.", nameof(texts))).Select(t => t.Text ?? "").ToList();
 
-        private static PwExpectResult ReadResult(object result, bool isNot) => new(
-            Internals.Matches(result),
-            isNot,
-            Internals.Received(result),
-            Internals.Log(result) ?? [],
-            Internals.ErrorMessage(result));
+        private static string Arg(PwExpectOptions o)
+            => o.ExpressionArg as string ?? throw new ArgumentException("The expression needs its name in ExpressionArg.", nameof(o));
 
-        // The members of Playwright's internal Expect path, named as the runtime resolves them (UnsafeAccessor): a type
-        // the compiler cannot see is given by name, and passed as an object.
-        private static class Internals
-        {
-            private const string Assembly = "Microsoft.Playwright";
-            private const string Options = "Microsoft.Playwright.Transport.Protocol.FrameExpectOptions, " + Assembly;
-            private const string TextValue = "Microsoft.Playwright.Transport.Protocol.ExpectedTextValue, " + Assembly;
-            private const string TextValues = "Microsoft.Playwright.Transport.Protocol.ExpectedTextValue[], " + Assembly;
-            private const string Result = "Microsoft.Playwright.Transport.Protocol.FrameExpectResult, " + Assembly;
-            private const string ResultTask = "System.Threading.Tasks.Task`1[[Microsoft.Playwright.Transport.Protocol.FrameExpectResult, " + Assembly + "]], System.Private.CoreLib";
-            private const string LocatorType = "Microsoft.Playwright.Core.Locator, " + Assembly;
-            private const string FrameType = "Microsoft.Playwright.Core.Frame, " + Assembly;
-            private const string ContextType = "Microsoft.Playwright.Core.BrowserContext, " + Assembly;
-            private const string AssertionsBase = "Microsoft.Playwright.Core.AssertionsBase, " + Assembly;
-            private const string ScriptsHelper = "Microsoft.Playwright.Core.ScriptsHelper, " + Assembly;
-            private const string UrlMatch = "Microsoft.Playwright.Helpers.URLMatch, " + Assembly;
-
-            // Locator.ExpectAsync(expression, options, title) and Frame.ExpectAsync(selector, expression, options)
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ExpectAsync")]
-            [return: UnsafeAccessorType(ResultTask)]
-            public static extern object LocatorExpect([UnsafeAccessorType(LocatorType)] object locator, string expression, [UnsafeAccessorType(Options)] object options, string? title);
-
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ExpectAsync")]
-            [return: UnsafeAccessorType(ResultTask)]
-            public static extern object FrameExpect([UnsafeAccessorType(FrameType)] object frame, string? selector, string expression, [UnsafeAccessorType(Options)] object options);
-
-            // FrameExpectOptions
-            [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-            [return: UnsafeAccessorType(Options)]
-            public static extern object NewOptions();
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_IsNot")] public static extern void SetIsNot([UnsafeAccessorType(Options)] object o, bool value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Timeout")] public static extern void SetTimeout([UnsafeAccessorType(Options)] object o, float? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ExpectedText")] public static extern void SetExpectedText([UnsafeAccessorType(Options)] object o, [UnsafeAccessorType(TextValues)] object value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ExpectedNumber")] public static extern void SetExpectedNumber([UnsafeAccessorType(Options)] object o, float value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ExpectedValue")] public static extern void SetExpectedValue([UnsafeAccessorType(Options)] object o, object? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ExpressionArg")] public static extern void SetExpressionArg([UnsafeAccessorType(Options)] object o, object? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_UseInnerText")] public static extern void SetUseInnerText([UnsafeAccessorType(Options)] object o, bool value);
-
-            // ExpectedTextValue
-            [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-            [return: UnsafeAccessorType(TextValue)]
-            public static extern object NewText();
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_String")] public static extern void SetString([UnsafeAccessorType(TextValue)] object t, string? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_RegexSource")] public static extern void SetRegexSource([UnsafeAccessorType(TextValue)] object t, string? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_RegexFlags")] public static extern void SetRegexFlags([UnsafeAccessorType(TextValue)] object t, string? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_MatchSubstring")] public static extern void SetMatchSubstring([UnsafeAccessorType(TextValue)] object t, bool? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_IgnoreCase")] public static extern void SetIgnoreCase([UnsafeAccessorType(TextValue)] object t, bool? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_NormalizeWhiteSpace")] public static extern void SetNormalizeWhiteSpace([UnsafeAccessorType(TextValue)] object t, bool? value);
-
-            // FrameExpectResult
-            [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-            [return: UnsafeAccessorType(Result)]
-            public static extern object NewResult();
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Matches")] public static extern bool Matches([UnsafeAccessorType(Result)] object r);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Received")] public static extern object? Received([UnsafeAccessorType(Result)] object r);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Log")] public static extern string[]? Log([UnsafeAccessorType(Result)] object r);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_ErrorMessage")] public static extern string? ErrorMessage([UnsafeAccessorType(Result)] object r);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Matches")] public static extern void SetMatches([UnsafeAccessorType(Result)] object r, bool value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Received")] public static extern void SetReceived([UnsafeAccessorType(Result)] object r, object? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Log")] public static extern void SetLog([UnsafeAccessorType(Result)] object r, string[]? value);
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ErrorMessage")] public static extern void SetErrorMessage([UnsafeAccessorType(Result)] object r, string? value);
-
-            // Static helpers: the first parameter only names the type that holds the member.
-            [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "SerializedArgument")]
-            public static extern object? SerializedArgument([UnsafeAccessorType(ScriptsHelper)] object? holder, object? arg);
-
-            [UnsafeAccessor(UnsafeAccessorKind.StaticField, Name = "_defaultTimeout")]
-            private static extern ref float DefaultTimeoutField([UnsafeAccessorType(AssertionsBase)] object? holder);
-            public static float DefaultTimeout(object? holder) => DefaultTimeoutField(holder);
-
-            [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "ConstructURLBasedOnBaseURL")]
-            public static extern string ConstructUrl([UnsafeAccessorType(UrlMatch)] object? holder, string? baseUrl, string url);
-
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_BaseURL")]
-            public static extern string? BaseUrl([UnsafeAccessorType(ContextType)] object context);
-        }
+        private static bool? CheckedOf(object? value)
+            => value is IDictionary<string, object> d && d.TryGetValue("checked", out var c) && c is bool b ? b : null;
     }
 }

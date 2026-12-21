@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using Catchy;
 using Catchy.Sdk;
 using CatchyPlaywrightTests.Support;
@@ -6,7 +6,7 @@ using static Catchy.StatelessAlias;
 
 namespace CatchyPlaywrightTests.Tracing
 {
-    // The calls a check makes inside PwTrace's zone are recorded in the trace under the check's title, at the given line.
+    // The calls a check makes inside PwTrace's group are recorded in the trace under the check's title, at the given line.
     public sealed class PwTraceTests : PlaywrightTestFixture
     {
         [Test]
@@ -24,11 +24,10 @@ namespace CatchyPlaywrightTests.Tracing
             await Check.That(result.Passed).IsTrue();
 
             var trace = ReadTrace(traceFile, ".trace");
-            var stacks = ReadTrace(traceFile, ".stacks");
             File.Delete(traceFile);
-            await Check.That(trace).Contains("\"title\":\"Check.That(locator).IsVisible()\"");
-            // trace.stacks: {"files":[...],"stacks":[[callId, [[file index, line, column, function]]]]}
-            await Check.That(stacks).Contains("OrderTests.cs").And().Contains(",42,0,\"Order_is_shown\"]");
+            // The group's event: {"type":"before","title":...,"method":"tracingGroup","stack":[{"file":...,"line":...,"column":...}]}
+            await Check.That(trace).Contains("\"title\":\"Check.That(locator).IsVisible()\"")
+                .And().Contains("\"stack\":[{\"file\":\"C:\\\\Tests\\\\Checkout\\\\OrderTests.cs\",\"line\":42,\"column\":0}]");
         }
 
         [Test]
@@ -45,9 +44,9 @@ namespace CatchyPlaywrightTests.Tracing
                     PwExpect.OnLocatorAsync(page.Locator("#todo-input"), "to.be.visible", new() { TimeoutMs = 2000 })));
 
             await Context.Tracing.StopAsync(new() { Path = traceFile });
-            var stacks = ReadTrace(traceFile, ".stacks");
+            var trace = ReadTrace(traceFile, ".trace");
             File.Delete(traceFile);
-            await Check.That(stacks).Contains("Outer.cs").And().DoesNotContain("Inner.cs");
+            await Check.That(trace).Contains("\"title\":\"outer\"").And().DoesNotContain("\"title\":\"inner\"");
         }
 
         // A plain Catchy chain: its entry names it, so the Playwright calls of an Expect-based check and of a polled one
@@ -64,14 +63,12 @@ namespace CatchyPlaywrightTests.Tracing
 
             await Context.Tracing.StopAsync(new() { Path = traceFile });
             var trace = ReadTrace(traceFile, ".trace");
-            var stacks = ReadTrace(traceFile, ".stacks");
             File.Delete(traceFile);
 
             await Check.That(trace).Contains("\"title\":\"Check.That(page.Locator(\\\"#todo-input\\\")).IsVisible()\"")
-                .And().Contains("\"title\":\"Check.That(page.Locator(\\\"#todo-input\\\")).IsUnique()\"");
-            await Check.That(stacks).Contains(nameof(PwTraceTests) + ".cs")
-                .And().Contains($",{visibleLine},0,\"{nameof(A_chain_is_named_in_the_trace_at_its_line)}\"]")
-                .And().Contains($",{uniqueLine},0,\"{nameof(A_chain_is_named_in_the_trace_at_its_line)}\"]");
+                .And().Contains("\"title\":\"Check.That(page.Locator(\\\"#todo-input\\\")).IsUnique()\"")
+                .And().Contains(nameof(PwTraceTests) + ".cs\",\"line\":" + visibleLine + ",")
+                .And().Contains(nameof(PwTraceTests) + ".cs\",\"line\":" + uniqueLine + ",");
         }
 
         private static int Line([System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => line;

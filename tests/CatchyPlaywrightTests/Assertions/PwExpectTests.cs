@@ -1,11 +1,11 @@
-using Catchy;
+﻿using Catchy;
 using Catchy.Sdk;
 using CatchyPlaywrightTests.Support;
 using static Catchy.StatelessAlias;
 
 namespace CatchyPlaywrightTests.Assertions
 {
-    // Playwright's internal Expect through PwExpect: the browser evaluates and waits; the result carries what it saw.
+    // Playwright's Expect through PwExpect: the browser evaluates and waits; a failure carries what the browser had.
     public sealed class PwExpectTests : PlaywrightTestFixture
     {
         private static readonly PwExpectOptions Quick = new() { TimeoutMs = 500 };
@@ -19,13 +19,6 @@ namespace CatchyPlaywrightTests.Assertions
               <script>setTimeout(() => { document.getElementById('later').style.display = 'block'; document.title = 'Done'; }, 300);</script>
             </body></html>
             """;
-
-        [Test]
-        public async Task The_binding_is_available()
-        {
-            PwExpect.EnsureAvailable();
-            await Task.CompletedTask;
-        }
 
         [Test]
         public async Task A_state_that_holds_and_one_that_does_not()
@@ -50,8 +43,9 @@ namespace CatchyPlaywrightTests.Assertions
                 new() { TimeoutMs = 500, ExpectedText = [new() { Text = "Other", NormalizeWhiteSpace = true }] });
 
             await Check.That(result.Matches).IsFalse();
+            await Check.That(result.ReceivedKnown).IsTrue();
             await Check.That(PwExpect.Format(result.Received)).Contains("My");
-            await Check.That(result.Log.Count).IsGreaterThan(0);
+            await Check.That(result.ErrorMessage).Contains("Other");
         }
 
         [Test]
@@ -76,7 +70,7 @@ namespace CatchyPlaywrightTests.Assertions
             var page = EnsurePage();
 
             var later = await PwExpect.OnLocatorAsync(page.Locator("#later"), "to.be.visible", new() { TimeoutMs = 3000 });
-            var title = await PwExpect.OnFrameAsync(page.MainFrame, null, "to.have.title",
+            var title = await PwExpect.OnFrameAsync(page.MainFrame, "to.have.title",
                 new() { TimeoutMs = 3000, ExpectedText = [new() { Text = "Done", NormalizeWhiteSpace = true }] });
 
             await Check.That(later.Matches).IsTrue();

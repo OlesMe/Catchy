@@ -64,10 +64,10 @@ namespace Catchy.Sdk
 
         private static Task<PwExpectResult> ExpectAsync(IFrame frame, string expression, bool not, Func<float?> timeoutMsGetter,
             IReadOnlyList<PwExpectedText> text)
-            => PwExpect.OnFrameAsync(frame, null, expression, new PwExpectOptions
+            => PwExpect.OnFrameAsync(frame, expression, new PwExpectOptions
             {
                 IsNot = not,
-                TimeoutMs = timeoutMsGetter() ?? PwExpect.DefaultTimeoutMs,
+                TimeoutMs = timeoutMsGetter(),
                 ExpectedText = text,
             });
 

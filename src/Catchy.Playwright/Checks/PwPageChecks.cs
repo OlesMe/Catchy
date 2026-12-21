@@ -23,11 +23,11 @@ namespace Catchy.Sdk
 
         // URL
 
-        // A relative URL is resolved against the context's base URL, as Playwright does.
+        // A relative URL is resolved against the context's base URL by Playwright's Expect.
         public static CheckOperation HasUrl(IPage page, string expected, bool not,
             Func<StringComparison> cmp, Func<float?> timeoutMs, bool isSkipped)
             => OnPage(page, "to.have.url", not, timeoutMs, isSkipped, "Page URL expected to be", expected,
-                () => [new() { Text = PwExpect.UrlAgainstBase(PwExpect.BaseUrlOf(page.Context), expected), IgnoreCase = PwLocatorChecks.IsIgnoreCase(cmp()) }]);
+                () => [new() { Text = expected, IgnoreCase = PwLocatorChecks.IsIgnoreCase(cmp()) }]);
 
         public static CheckOperation HasUrl(IPage page, Regex pattern, bool not,
             Func<float?> timeoutMs, bool isSkipped)
@@ -40,10 +40,10 @@ namespace Catchy.Sdk
             PwExpectResult? result = null;
             return CheckOperation.Async(async () =>
             {
-                result = await PwExpect.OnFrameAsync(page.MainFrame, null, expression, new PwExpectOptions
+                result = await PwExpect.OnFrameAsync(page.MainFrame, expression, new PwExpectOptions
                 {
                     IsNot = not,
-                    TimeoutMs = timeoutMs() ?? PwExpect.DefaultTimeoutMs,
+                    TimeoutMs = timeoutMs(),
                     ExpectedText = text(),
                 }).ConfigureAwait(false);
                 return result.Passed;
