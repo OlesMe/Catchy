@@ -1,7 +1,7 @@
-name: Playwright latest
+﻿name: Playwright latest
 
-# Catchy.Playwright waits through Playwright's internal Expect API (see PwExpect). This runs the binding test and the
-# Playwright tests in a browser against the newest Microsoft.Playwright, so a change there is known before users update.
+# Catchy.Playwright uses only Playwright's public API. This builds it and runs its tests in a browser against the newest
+# Microsoft.Playwright, so a change in behaviour there is known before users update.
 on:
   schedule:
     - cron: '0 5 * * 1'
@@ -26,9 +26,6 @@ jobs:
           version=$(curl -fsSL https://api.nuget.org/v3-flatcontainer/microsoft.playwright/index.json | jq -r '[.versions[] | select(test("-") | not)] | last')
           echo "Microsoft.Playwright $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Binding test
-        run: dotnet test tests/CatchyPlaywrightBindingTests/CatchyPlaywrightBindingTests.csproj -c Release -p:PlaywrightVersion=${{ steps.playwright.outputs.version }}
 
       - name: Tests in a browser
         run: |

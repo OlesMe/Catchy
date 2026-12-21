@@ -19,7 +19,7 @@ namespace Catchy.Sdk
                 result = await PwExpect.OnLocatorAsync(loc, expression, new PwExpectOptions
                 {
                     IsNot = not,
-                    TimeoutMs = timeoutMsGetter() ?? PwExpect.DefaultTimeoutMs,
+                    TimeoutMs = timeoutMsGetter(),
                     ExpectedText = text?.Invoke(),
                     ExpectedNumber = number?.Invoke(),
                     ExpectedValue = value,
@@ -45,7 +45,7 @@ namespace Catchy.Sdk
                 result = await PwExpect.OnLocatorAsync(loc, expression, new PwExpectOptions
                 {
                     IsNot = not,
-                    TimeoutMs = timeoutMsGetter() ?? PwExpect.DefaultTimeoutMs,
+                    TimeoutMs = timeoutMsGetter(),
                     ExpectedText = text?.Invoke(),
                     ExpectedNumber = number,
                     ExpectedValue = value,

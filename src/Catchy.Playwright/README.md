@@ -1,4 +1,4 @@
-# Catchy.Playwright
+﻿# Catchy.Playwright
 
 [![NuGet](https://img.shields.io/nuget/v/Catchy.Playwright.svg)](https://www.nuget.org/packages/Catchy.Playwright)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/olesme/catchy/blob/main/LICENSE)
@@ -43,18 +43,16 @@ public class LoginTests : AmbientTestBase
 
 Checks wait the way Playwright's `Expect` does: the browser evaluates the condition, resolving the locator again on
 every attempt, until it holds or the timeout passes (`WithTimeout`, else `Assertions.SetDefaultExpectTimeout`, 5
-seconds). Conditions `Expect` has no expression for (count comparisons, element size, `Eval*`, regex matches against
-`innerText` or an input value, cookies, storage) are polled from the test side.
+seconds). Conditions `Expect` has no expression for (count comparisons, element size, `Eval*`, cookies, storage) are polled
+from the test side; text that is compared as it is (`InnerText`, `TextContent`, an input value) is read by a script in the
+browser and compared there.
 
 `Catchy.Sdk.PwExpect` gives your own assertions the same waiting, with the value the browser had instead of an
-exception. It uses Playwright's internal API, reached through `UnsafeAccessor`, which can name types the compiler does
-not see only on .NET 10: the package targets `net10.0`. A Playwright version that changed the internal API fails with a
-message naming the missing member.
+exception. It evaluates the expression through Playwright's public `Assertions.Expect`, and reads the value the browser
+had with a script of its own, so no Playwright version needs anything from this package beyond the public API.
 
-In a Playwright trace, the calls a check makes are listed under the assertion chain, at the line that wrote it. This
-uses Playwright's internal API zone (`ChannelOwner._connection`, `Connection.ApiZone`), which `UnsafeAccessor` cannot
-reach: a field of an internal type and an `AsyncLocal` of a list of internal types. It is bound by reflection, once; a
-Playwright version without the zone fails with a message naming the missing member.
+In a Playwright trace, the calls a check makes are listed in a group titled with the assertion chain, at the line that
+wrote it (`Tracing.GroupAsync`). A context that is not tracing ignores the group.
 
 ## Assertion output in the Playwright trace
 

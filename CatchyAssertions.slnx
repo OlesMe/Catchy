@@ -1,4 +1,4 @@
-
+﻿
 <Solution>
   <Folder Name="/docs/">
     <File Path="docs/readme.md" />
@@ -48,7 +48,6 @@
     <Project Path="tests/CatchyBenchmarks/CatchyBenchmarks.csproj" />
     <Project Path="tests/CatchyCecilTests/CatchyCecilTests.csproj" />
     <Project Path="tests/CatchyCoreTests/CatchyCoreTests.csproj" />
-    <Project Path="tests/CatchyPlaywrightBindingTests/CatchyPlaywrightBindingTests.csproj" />
     <Project Path="tests/CatchyPlaywrightTests/CatchyPlaywrightTests.csproj" />
     <Project Path="tests/CatchyPuppeteerTests/CatchyPuppeteerTests.csproj" />
     <Project Path="tests/CatchySeleniumTests/CatchySeleniumTests.csproj" />
