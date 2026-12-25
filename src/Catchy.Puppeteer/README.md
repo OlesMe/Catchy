@@ -43,6 +43,30 @@ await Assert.That(page).WithTimeout(TimeSpan.FromSeconds(10)).Element("#toast").
 | `IPage` | `HasTitle`, `HasUrl`, `Element(selector)` | `Url()`, `Title()`, `Elements(selector)` |
 | `IElementHandle` | `IsVisible`, `IsHidden`, `IsEnabled`, `IsDisabled`, `IsChecked`, `IsNotChecked`, `HasText`, `ContainsText`, `HasValue`, `HasAttribute`, `HasClass`, `HasTagName` | `Text()`, `Attribute(name)` |
 
+## Playwright locators
+
+`Locator(selector)` takes a Playwright selector (`role=button[name="Save"]`, `text=Saved`, CSS, `>>` chaining,
+`nth=`) and checks it with Playwright's own `expect`: its rules for visible, enabled and checked, its text normalization
+(white space collapsed, `textContent`) and its strict mode (several elements fail a single-element check at once). The
+browser resolves the selector again on every animation frame, so an element that a re-render replaces is found:
+
+```csharp
+await Assert.That(page).Locator("role=button[name=\"Pay\"]").IsEnabled().And().HasText("Pay");
+await Assert.That(page).Locator("li").HasCount(3);
+```
+
+| On | Waiting checks |
+| --- | --- |
+| `PuppeteerLocator` | `IsVisible`, `IsHidden`, `IsEnabled`, `IsDisabled`, `IsChecked`, `IsNotChecked`, `HasText`, `ContainsText`, `HasValue`, `HasAttribute`, `HasClass`, `HasCount` |
+
+When no element matches, `IsHidden` holds and the other checks wait for one; the failure says that no element matched.
+
+This runs Playwright's injected script (Apache 2.0; `LICENSE` and `NOTICE` under `licenses/playwright` in the
+package), taken unchanged from the `playwright-core` package whose version `PlaywrightInjected.Version` gives. It is
+installed once per page, into the current document and every document after it, before the page's scripts and whatever
+its Content-Security-Policy says. It lives in the page's main world, under a symbol key on `globalThis`: Puppeteer's API
+has no isolated world for such a script. Selectors that enter frames are not supported.
+
 ## Screenshot on failure
 
 `PuppeteerHooks.ScreenshotOnFailure` is a hook for the asserter's `OnAssertion` and `OnSoftFailure`:
