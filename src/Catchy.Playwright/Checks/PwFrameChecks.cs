@@ -20,15 +20,10 @@ namespace Catchy.Sdk
 
         public static CheckOperation HasName(IFrame frame, string name, bool not,
             Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
-            => CheckOperation.Async(async () =>
-                await PwPolling.PollUntilAsync(() =>
-                {
-                    bool eq = string.Equals(frame.Name, name, cmp());
-                    return Task.FromResult(not ? !eq : eq);
-                }, timeoutMsGetter).ConfigureAwait(false),
-            () => not ? $"Expected frame name not to be \"{name}\", but was \"{frame.Name}\""
-                      : $"Expected frame name = \"{name}\", but was \"{frame.Name}\"",
-            isSkipped);
+            => PwBrowser.Poll(() => Task.FromResult(frame.Name), actual => string.Equals(actual, name, cmp()), not, timeoutMsGetter,
+                actual => not ? $"Expected frame name not to be \"{name}\", but was \"{actual}\""
+                              : $"Expected frame name = \"{name}\", but was \"{actual}\"",
+                isSkipped);
 
         public static CheckOperation IsDetached(IFrame frame, bool not, bool isSkipped)
             => CheckOperation.Sync(
@@ -40,7 +35,6 @@ namespace Catchy.Sdk
         public static CheckOperation HasTitle(IFrame frame, string? expected, bool not,
             Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
         {
-            string? actual = null;
             if (expected is not null)
             {
                 PwExpectResult? result = null;
@@ -53,13 +47,8 @@ namespace Catchy.Sdk
                              : $"Expected frame title = \"{expected}\", but was \"{PwExpect.Format(result?.Received)}\"", isSkipped);
             }
 
-            return CheckOperation.Async(async () =>
-                await PwPolling.PollUntilAsync(async () =>
-                {
-                    actual = await frame.TitleAsync().ConfigureAwait(false);
-                    return not ? actual is null : actual is not null;
-                }, timeoutMsGetter).ConfigureAwait(false),
-            () => not ? $"Expected frame to have no title, but was \"{actual}\"" : "Expected frame to have a title", isSkipped);
+            return PwBrowser.Poll(frame.TitleAsync, title => title is not null, not, timeoutMsGetter,
+                actual => not ? $"Expected frame to have no title, but was \"{actual}\"" : "Expected frame to have a title", isSkipped);
         }
 
         private static Task<PwExpectResult> ExpectAsync(IFrame frame, string expression, bool not, Func<float?> timeoutMsGetter,
@@ -79,14 +68,9 @@ namespace Catchy.Sdk
 
         public static CheckOperation ChildFrameCountIs(IFrame frame, int count, bool not,
             Func<float?> timeoutMsGetter, bool isSkipped)
-            => CheckOperation.Async(async () =>
-                await PwPolling.PollUntilAsync(() =>
-                {
-                    int actual = frame.ChildFrames.Count;
-                    return Task.FromResult(not ? actual != count : actual == count);
-                }, timeoutMsGetter).ConfigureAwait(false),
-            () => not ? $"Expected child frame count not to be {count}, but was {frame.ChildFrames.Count}"
-                      : $"Expected child frame count = {count}, but was {frame.ChildFrames.Count}",
-            isSkipped);
+            => PwBrowser.Poll(() => Task.FromResult(frame.ChildFrames.Count), actual => actual == count, not, timeoutMsGetter,
+                actual => not ? $"Expected child frame count not to be {count}, but was {actual}"
+                              : $"Expected child frame count = {count}, but was {actual}",
+                isSkipped);
     }
 }

@@ -43,9 +43,20 @@ public class LoginTests : AmbientTestBase
 
 Checks wait the way Playwright's `Expect` does: the browser evaluates the condition, resolving the locator again on
 every attempt, until it holds or the timeout passes (`WithTimeout`, else `Assertions.SetDefaultExpectTimeout`, 5
-seconds). Conditions `Expect` has no expression for (count comparisons, element size, `Eval*`, cookies, storage) are polled
-from the test side; text that is compared as it is (`InnerText`, `TextContent`, an input value) is read by a script in the
-browser and compared there.
+seconds). Text that is compared as it is (`InnerText`, `TextContent`, an input value) is read by a script in the browser
+and compared there.
+
+Element conditions `Expect` has no expression for (count comparisons, inner HTML, bounding box, width and height,
+scrolled to bottom, computed style, opacity, the selected option, `Eval*`) run in Catchy's own script, given the elements
+the locator resolves (`Locator.EvaluateAllAsync`). While one element is attached the browser waits for it on every
+animation frame, one round trip for the whole wait, and the script returns the value it read for the message. When the
+element is replaced, or there is none yet, the locator is resolved again after a pause (0, 20, 50, 100, 100, 500 ms, as
+Playwright's). Several elements fail as Playwright's strict mode does. The page's Content-Security-Policy does not apply:
+an `Eval*` expression becomes part of the script's text, it is not passed to `eval`. Text comparisons that ignore case
+compare upper-cased text in the browser, whatever culture the comparison names.
+
+Cookies, frames, pages of a context, storage, meta tags and JSON paths are read from the test side and polled with the
+same pauses.
 
 `Catchy.Sdk.PwExpect` gives your own assertions the same waiting, with the value the browser had instead of an
 exception. It evaluates the expression through Playwright's public `Assertions.Expect`, and reads the value the browser

@@ -166,32 +166,24 @@ namespace Catchy.Sdk
             => Expect(loc, "to.have.count", not, timeoutMsGetter, isSkipped, "Locator expected to have count", count, number: () => count);
 
         public static CheckOperation CountGreaterThan(ILocator loc, int count, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            int actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.CountAsync().ConfigureAwait(false); return not ? actual <= count : actual > count; }, timeoutMsGetter ).ConfigureAwait(false),
-                () => not ? $"Expected locator count ≤ {count}, but was {actual}" : $"Expected locator count > {count}, but was {actual}", isSkipped);
-        }
+            => CountBetween(loc, count + 1, int.MaxValue, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected locator count ≤ {count}, but was {actual}" : $"Expected locator count > {count}, but was {actual}");
 
         public static CheckOperation CountGreaterThanOrEqual(ILocator loc, int count, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            int actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.CountAsync().ConfigureAwait(false); return not ? actual < count : actual >= count; }, timeoutMsGetter ).ConfigureAwait(false),
-                () => not ? $"Expected locator count < {count}, but was {actual}" : $"Expected locator count ≥ {count}, but was {actual}", isSkipped);
-        }
+            => CountBetween(loc, count, int.MaxValue, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected locator count < {count}, but was {actual}" : $"Expected locator count ≥ {count}, but was {actual}");
 
         public static CheckOperation CountLessThan(ILocator loc, int count, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            int actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.CountAsync().ConfigureAwait(false); return not ? actual >= count : actual < count; }, timeoutMsGetter ).ConfigureAwait(false),
-                () => not ? $"Expected locator count ≥ {count}, but was {actual}" : $"Expected locator count < {count}, but was {actual}", isSkipped);
-        }
+            => CountBetween(loc, int.MinValue, count - 1, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected locator count ≥ {count}, but was {actual}" : $"Expected locator count < {count}, but was {actual}");
 
         public static CheckOperation CountInRange(ILocator loc, int min, int max, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            int actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.CountAsync().ConfigureAwait(false); bool r = actual >= min && actual <= max; return not ? !r : r; }, timeoutMsGetter ).ConfigureAwait(false),
-                () => not ? $"Expected locator count not in [{min}, {max}], but was {actual}" : $"Expected locator count in [{min}, {max}], but was {actual}", isSkipped);
-        }
+            => CountBetween(loc, min, max, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected locator count not in [{min}, {max}], but was {actual}" : $"Expected locator count in [{min}, {max}], but was {actual}");
+
+        private static CheckOperation CountBetween(ILocator loc, int min, int max, bool not, Func<float?> timeoutMsGetter, bool isSkipped, Func<string, string> describe)
+            => InBrowser(loc, () => new("count", "between") { Min = min, Max = max }, not, timeoutMsGetter, isSkipped,
+                received => describe(PwBrowser.TextOf(received) ?? "0"));
 
         public static CheckOperation IsUnique(ILocator loc, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
             => Wait(loc, "to.have.count", not, timeoutMsGetter, isSkipped,
@@ -285,31 +277,23 @@ namespace Catchy.Sdk
                 actual => not ? $"Expected text content not to contain \"{substring}\", but was \"{actual}\"" : $"Expected text content to contain \"{substring}\", but was \"{actual}\"",
                 text: Raw(substring, cmp, substring: true));
 
-        public static CheckOperation InnerHtmlContains(ILocator loc, string substring, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped, AssertionPipeline pipeline)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.InnerHTMLAsync().ConfigureAwait(false); bool ok = actual.Contains(substring, cmp()); return not ? !ok : ok; }, timeoutMsGetter, pipeline).ConfigureAwait(false),
-                () => not ? $"Expected inner HTML not to contain \"{substring}\"" : $"Expected inner HTML to contain \"{substring}\"", isSkipped);
-        }
+        // Checks Expect has no expression for: Catchy's own script in the browser (see PwBrowser.CheckElementsAsync).
+        public static CheckOperation InnerHtmlContains(ILocator loc, string substring, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
+            => InBrowser(loc, () => new("html", "contains") { Text = substring, IgnoreCase = IsIgnoreCase(cmp()) }, not, timeoutMsGetter, isSkipped,
+                _ => not ? $"Expected inner HTML not to contain \"{substring}\"" : $"Expected inner HTML to contain \"{substring}\"");
 
         // Layout / BoundingBox
         public static CheckOperation HasBoundingBox(ILocator loc, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-            => CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { var box = await loc.BoundingBoxAsync().ConfigureAwait(false); return not ? box is null : box is not null; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? "Expected element not to have a bounding box" : "Expected element to have a bounding box (be rendered)", isSkipped);
+            => InBrowser(loc, () => new("box", "present"), not, timeoutMsGetter, isSkipped,
+                _ => not ? "Expected element not to have a bounding box" : "Expected element to have a bounding box (be rendered)");
 
         public static CheckOperation HasWidth(ILocator loc, float expected, float tolerance, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            float actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { var box = await loc.BoundingBoxAsync().ConfigureAwait(false); if (box is null) return not; actual = box.Width; bool ok = Math.Abs(actual - expected) <= tolerance; return not ? !ok : ok; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected element width not to be {expected}±{tolerance}, but was {actual}" : $"Expected element width {expected}±{tolerance}, but was {actual}", isSkipped);
-        }
+            => InBrowser(loc, () => new("box", "near") { Field = "width", Number = expected, Tolerance = tolerance }, not, timeoutMsGetter, isSkipped,
+                box => not ? $"Expected element width not to be {expected}±{tolerance}, but was {Side(box, "width")}" : $"Expected element width {expected}±{tolerance}, but was {Side(box, "width")}");
 
         public static CheckOperation HasHeight(ILocator loc, float expected, float tolerance, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            float actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { var box = await loc.BoundingBoxAsync().ConfigureAwait(false); if (box is null) return not; actual = box.Height; bool ok = Math.Abs(actual - expected) <= tolerance; return not ? !ok : ok; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected element height not to be {expected}±{tolerance}, but was {actual}" : $"Expected element height {expected}±{tolerance}, but was {actual}", isSkipped);
-        }
+            => InBrowser(loc, () => new("box", "near") { Field = "height", Number = expected, Tolerance = tolerance }, not, timeoutMsGetter, isSkipped,
+                box => not ? $"Expected element height not to be {expected}±{tolerance}, but was {Side(box, "height")}" : $"Expected element height {expected}±{tolerance}, but was {Side(box, "height")}");
 
         // Scroll
         public static CheckOperation IsScrolledToTop(ILocator loc, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
@@ -318,55 +302,31 @@ namespace Catchy.Sdk
                 value: 0, arg: "scrollTop");
 
         public static CheckOperation IsScrolledToBottom(ILocator loc, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-            => CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { bool r = await loc.EvaluateAsync<bool>("el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1").ConfigureAwait(false); return not ? !r : r; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? "Expected element not to be scrolled to bottom" : "Expected element to be scrolled to bottom", isSkipped);
+            => InBrowser(loc, () => new("scrolledToBottom", "truthy"), not, timeoutMsGetter, isSkipped,
+                _ => not ? "Expected element not to be scrolled to bottom" : "Expected element to be scrolled to bottom");
 
         // Eval / Computed Style
         public static CheckOperation EvalIsTruthy(ILocator loc, string expression, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-            => CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { bool r = await loc.EvaluateAsync<bool>(expression).ConfigureAwait(false); return not ? !r : r; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected eval({expression}) not to be truthy" : $"Expected eval({expression}) to be truthy", isSkipped);
+            => InBrowser(loc, () => new("custom", "truthy") { Custom = expression }, not, timeoutMsGetter, isSkipped,
+                _ => not ? $"Expected eval({expression}) not to be truthy" : $"Expected eval({expression}) to be truthy");
 
         public static CheckOperation EvalIs(ILocator loc, string expression, string expected, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.EvaluateAsync<string>(expression).ConfigureAwait(false); bool eq = string.Equals(actual, expected, cmp()); return not ? !eq : eq; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected eval({expression}) not to equal \"{expected}\", but was \"{actual}\"" : $"Expected eval({expression}) = \"{expected}\", but was \"{actual ?? "null"}\"", isSkipped);
-        }
+            => InBrowser(loc, () => new("custom", "equals") { Custom = expression, Text = expected, IgnoreCase = IsIgnoreCase(cmp()) }, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected eval({expression}) not to equal \"{expected}\", but was \"{PwBrowser.TextOf(actual)}\"" : $"Expected eval({expression}) = \"{expected}\", but was \"{PwBrowser.TextOf(actual) ?? "null"}\"");
 
         public static CheckOperation HasComputedStyle(ILocator loc, string property, string value, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? actual = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () => { actual = await loc.EvaluateAsync<string>($"el => getComputedStyle(el)['{property}']").ConfigureAwait(false); bool eq = string.Equals(actual, value, cmp()); return not ? !eq : eq; }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected computed style '{property}' not to be \"{value}\", but was \"{actual}\"" : $"Expected computed style '{property}' = \"{value}\", but was \"{actual ?? "null"}\"", isSkipped);
-        }
+            => InBrowser(loc, () => new("style", "equals") { Name = property, Text = value, IgnoreCase = IsIgnoreCase(cmp()) }, not, timeoutMsGetter, isSkipped,
+                actual => not ? $"Expected computed style '{property}' not to be \"{value}\", but was \"{PwBrowser.TextOf(actual)}\"" : $"Expected computed style '{property}' = \"{value}\", but was \"{PwBrowser.TextOf(actual) ?? "null"}\"");
 
         public static CheckOperation HasOpacity(ILocator loc, double expected, double tolerance, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? raw = null; double actual = 0;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () =>
-            {
-                raw = await loc.EvaluateAsync<string>("el => getComputedStyle(el).opacity").ConfigureAwait(false);
-                bool parsed = double.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out actual);
-                bool ok = parsed && Math.Abs(actual - expected) <= tolerance;
-                return not ? !ok : ok;
-            }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected opacity not to be {expected}±{tolerance}, but was \"{raw}\"" : $"Expected opacity {expected}±{tolerance}, but was \"{raw ?? "null"}\"", isSkipped);
-        }
+            => InBrowser(loc, () => new("style", "near") { Name = "opacity", Number = expected, Tolerance = tolerance }, not, timeoutMsGetter, isSkipped,
+                raw => not ? $"Expected opacity not to be {expected}±{tolerance}, but was \"{PwBrowser.TextOf(raw)}\"" : $"Expected opacity {expected}±{tolerance}, but was \"{PwBrowser.TextOf(raw) ?? "null"}\"");
 
         // Form elements
         public static CheckOperation HasSelectedOption(ILocator loc, string textOrValue, bool not, Func<StringComparison> cmp, Func<float?> timeoutMsGetter, bool isSkipped)
-        {
-            string? selectedText = null; string? selectedValue = null;
-            return CheckOperation.Async(async () => await PwPolling.PollUntilAsync(async () =>
-            {
-                selectedText = await loc.EvaluateAsync<string>("el => el.options[el.selectedIndex]?.text ?? ''").ConfigureAwait(false);
-                selectedValue = await loc.EvaluateAsync<string>("el => el.value").ConfigureAwait(false);
-                var c = cmp();
-                bool ok = string.Equals(selectedText, textOrValue, c) || string.Equals(selectedValue, textOrValue, c);
-                return not ? !ok : ok;
-            }, timeoutMsGetter).ConfigureAwait(false),
-                () => not ? $"Expected selected option not to be \"{textOrValue}\"" : $"Expected selected option \"{textOrValue}\", but text was \"{selectedText}\" / value was \"{selectedValue}\"", isSkipped);
-        }
+            => InBrowser(loc, () => new("selected", "selected") { Text = textOrValue, IgnoreCase = IsIgnoreCase(cmp()) }, not, timeoutMsGetter, isSkipped,
+                selected => not ? $"Expected selected option not to be \"{textOrValue}\""
+                    : $"Expected selected option \"{textOrValue}\", but text was \"{Field(selected, "text")}\" / value was \"{Field(selected, "value")}\"");
 
         public static CheckOperation IsRequired(ILocator loc, bool not, Func<float?> timeoutMsGetter, bool isSkipped)
             => Wait(loc, "to.have.attribute", not, timeoutMsGetter, isSkipped,
@@ -385,6 +345,26 @@ namespace Catchy.Sdk
             => Wait(loc, "to.have.attribute.value", not, timeoutMsGetter, isSkipped,
                 val => not ? $"Expected tabindex not to be {index}, but was \"{val}\"" : $"Expected tabindex = {index}, but was \"{val}\"",
                 text: () => One(index.ToString(System.Globalization.CultureInfo.InvariantCulture)), arg: "tabindex");
+
+        // A check of Catchy's script: the message is built from the value the script read last; an error (strict mode, a
+        // failing expression) follows it.
+        private static CheckOperation InBrowser(ILocator loc, Func<PwBrowser.ElementCheck> check, bool not, Func<float?> timeoutMsGetter, bool isSkipped,
+            Func<System.Text.Json.JsonElement, string> describe)
+        {
+            (bool Passed, PwBrowser.ElementReading Last, string? Error) result = default;
+            return CheckOperation.Async(async () =>
+            {
+                result = await PwBrowser.CheckElementsAsync(loc, check(), not, timeoutMsGetter()).ConfigureAwait(false);
+                return result.Passed;
+            }, () => describe(result.Last.Received) + PwBrowser.Detail(result.Error), isSkipped);
+        }
+
+        // A side of a bounding box for a message: the number as .NET prints it, or that there is no box.
+        private static string Side(System.Text.Json.JsonElement box, string side)
+            => box.ValueKind == System.Text.Json.JsonValueKind.Object ? ((float)box.GetProperty(side).GetDouble()).ToString() : "not rendered";
+
+        private static string? Field(System.Text.Json.JsonElement value, string name)
+            => value.ValueKind == System.Text.Json.JsonValueKind.Object && value.TryGetProperty(name, out var field) ? PwBrowser.TextOf(field) : null;
 
         // Helpers
         public static CheckOperation PwOp(bool isSkipped, Func<Task> fn, string defaultFail)

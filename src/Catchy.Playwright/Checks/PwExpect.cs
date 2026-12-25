@@ -111,7 +111,7 @@ namespace Catchy.Sdk
                 }
             }
 
-            var polled = await PwBrowser.PollAsync(current, text => Holds(text, expected, normalize: expression == "to.have.title"), options.IsNot, options.TimeoutMs).ConfigureAwait(false);
+            var polled = await PwBrowser.PollAsync(_ => current(), text => Holds(text, expected, normalize: expression == "to.have.title"), options.IsNot, options.TimeoutMs).ConfigureAwait(false);
             return Result(options, polled.Passed, polled.Last, known: true, polled.Error);
         }
 
@@ -166,7 +166,7 @@ namespace Catchy.Sdk
         private static async Task<PwExpectResult> RawTextAsync(ILocator locator, PwExpectedText expected, PwExpectOptions options)
         {
             var polled = await PwBrowser.PollAsync(
-                async () => await PwBrowser.ReadAsync(locator, "text", innerText: options.UseInnerText).ConfigureAwait(false),
+                async _ => await PwBrowser.ReadAsync(locator, "text", innerText: options.UseInnerText).ConfigureAwait(false),
                 reading => reading.Count == 1 && reading.Value.ValueKind == JsonValueKind.String && Holds(reading.Value.GetString()!, expected, normalize: false),
                 options.IsNot, options.TimeoutMs).ConfigureAwait(false);
             var error = polled.Error ?? (polled.Last.Count > 1 ? $"strict mode violation: the locator resolved to {polled.Last.Count} elements" : null);

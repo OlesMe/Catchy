@@ -36,7 +36,10 @@ An integration is what a user could write for the same library: assertions on th
 `Polling`) and the generator's existing attributes and conventions, without engines of its own for general concerns.
 When the package needs something general that core lacks, it goes into core first, for the package and for users.
 A mechanism of the library itself stays the library's: Playwright's `Expect` waits inside the browser and is used as
-it is, while Selenium, where every read is a separate request, waits with `Polling`.
+it is, while Selenium, where every read is a separate request, waits with `Polling`. Element conditions a browser
+library has no waiting expression for run in one script, `src/BrowserScripts/element-checks.js`, which a browser
+package embeds as a resource (`Catchy.Playwright` does): it reads and tests the elements it is given, waits in the
+browser while one stays attached, and returns the value it read.
 
 NuGet consumer behavior should follow the explicit model:
 `Catchy` for precompiled integration/core APIs,
