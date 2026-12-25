@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# Vendored third-party files stay byte for byte as their sync script writes them (scripts/sync-playwright.cs).
+src/Catchy.Puppeteer/Vendor/** -text
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

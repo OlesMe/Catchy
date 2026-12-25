@@ -17,6 +17,12 @@
     <ProjectReference Include="..\Catchy\Catchy.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Playwright's injected script (Apache 2.0), vendored by scripts/sync-playwright.cs; its notices ship in the package. -->
+    <EmbeddedResource Include="Vendor\Playwright\injectedScript.js;Vendor\Playwright\VERSION" LogicalName="Catchy.Puppeteer.Vendor.Playwright.%(Filename)%(Extension)" />
+    <None Include="Vendor\Playwright\LICENSE" Pack="true" PackagePath="licenses\playwright\" />
+    <None Include="Vendor\Playwright\NOTICE" Pack="true" PackagePath="licenses\playwright\" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

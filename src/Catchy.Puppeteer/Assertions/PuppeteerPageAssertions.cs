@@ -18,7 +18,7 @@ namespace Catchy
             => new(a.NewPipeline(asserterExpr: aExpr, methodName: "That", valueExpr: vExpr, file: file, line: line, member: member), value);
     }
 
-    public static class PuppeteerPageAssertionsExtensions
+    public static partial class PuppeteerPageAssertionsExtensions
     {
         /// <summary>Sets how long the checks after it wait (<see cref="AssertionSettings.DefaultPollingTimeout"/> by default).</summary>
         public static ValueAssertions<IPage> WithTimeout(this ValueAssertions<IPage> a, TimeSpan timeout,

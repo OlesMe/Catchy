@@ -39,7 +39,9 @@ A mechanism of the library itself stays the library's: Playwright's `Expect` wai
 it is, while Selenium, where every read is a separate request, waits with `Polling`. Element conditions a browser
 library has no waiting expression for run in one script, `src/BrowserScripts/element-checks.js`, which a browser
 package embeds as a resource (`Catchy.Playwright` does): it reads and tests the elements it is given, waits in the
-browser while one stays attached, and returns the value it read.
+browser while one stays attached, and returns the value it read. `Catchy.Puppeteer` runs Playwright's injected script
+for its locators; `scripts/sync-playwright.cs -- <version>` takes it unchanged from the `playwright-core` npm package
+into `src/Catchy.Puppeteer/Vendor/Playwright` (with `LICENSE` and `NOTICE`), and the Puppeteer tests run the new copy.
 
 NuGet consumer behavior should follow the explicit model:
 `Catchy` for precompiled integration/core APIs,
