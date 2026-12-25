@@ -19,6 +19,10 @@
 		<ProjectReference Include="..\Catchy.SourceGenerator\Catchy.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
 	</ItemGroup>
   <ItemGroup>
+	<!-- One script for the element checks of every browser integration. -->
+	<EmbeddedResource Include="..\BrowserScripts\element-checks.js" LogicalName="Catchy.BrowserScripts.element-checks.js" Link="BrowserScripts\element-checks.js" />
+  </ItemGroup>
+  <ItemGroup>
 	<None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>
