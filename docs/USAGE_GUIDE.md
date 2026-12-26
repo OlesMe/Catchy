@@ -749,6 +749,20 @@ await Assert.That(async () => await service.LoadAsync())
     .Throws<InvalidOperationException>(e => e.Message.Contains("invalid"));
 ```
 
+### Capturing an item
+
+`HasSingleItem`, `HasFirst`, `HasLast`, `HasItemAt`, `HasElementAt` and `Contains(predicate, …)` capture the item they
+find into an `AssertionResult<T>`, filled when the chain runs:
+
+```csharp
+await Assert.That(orders).HasSingleItem(out var order);
+await Assert.That(order.Value.Total).IsGreaterThan(0);
+```
+
+`order.Value` throws until the chain has been awaited, and stays empty (`HasValue` is false) when the check failed in
+soft mode or was skipped by `When(...)`. `Succeeds(out var result)` and `DoesNotThrow(out var result)` capture a result
+the same way.
+
 ### Sub-Chain Projection
 
 ```csharp
