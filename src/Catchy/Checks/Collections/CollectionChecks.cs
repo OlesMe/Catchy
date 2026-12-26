@@ -98,57 +98,52 @@ namespace Catchy.Sdk
                 () => actual is null ? "Expected a collection, but was null"
                     : $"Expected count to equal {otherCount}, but was {actual.Count()}{Seen(actual)}",
                 isSkipped);
-        public static bool TryFindFirstMatch<T>(IEnumerable<T>? actual, Func<T, bool> predicate, out T? item)
+        // A check that finds an item and puts it into `box`. The collection is read when the check runs, never while the
+        // chain is built, so asynchronously provided and projected values work, and a skipped chain reads nothing.
+        private static CheckOperation Capture<T>(IEnumerable<T>? actual, AssertionResult<T> box,
+            Func<IReadOnlyList<T>, (bool found, T item)> find, Func<IReadOnlyList<T>, string> failure, bool isSkipped)
         {
-            item = default;
-            if (actual is null)
-            {
-                return false;
-            }
-
-            foreach (var candidate in actual)
-            {
-                if (!predicate(candidate))
+            IReadOnlyList<T>? list = null;
+            return CheckOperation.Sync(
+                () =>
                 {
-                    continue;
-                }
-
-                item = candidate;
-                return true;
-            }
-
-            return false;
+                    list = actual as IReadOnlyList<T> ?? actual?.ToList();
+                    if (list is null) return false;
+                    var (found, item) = find(list);
+                    if (found) box.Set(item);
+                    return found;
+                },
+                () => list is null ? "Expected a collection, but was null" : failure(list),
+                isSkipped);
         }
 
-        public static bool TryFindLastMatch<T>(IEnumerable<T>? actual, Func<T, bool> predicate, out T? item)
-        {
-            item = default;
-            if (actual is null)
-            {
-                return false;
-            }
+        public static CheckOperation HasSingleItem<T>(IEnumerable<T>? actual, AssertionResult<T> box, bool isSkipped)
+            => Capture(actual, box, l => l.Count == 1 ? (true, l[0]) : (false, default!),
+                l => $"Expected exactly one item, but had {l.Count}{Seen(l)}", isSkipped);
 
-            for (var i = actual.Count() - 1; i >= 0; i--)
-            {
-                var candidate = actual.ElementAt(i);
-                if (!predicate(candidate))
+        public static CheckOperation HasItemAt<T>(IEnumerable<T>? actual, int index, AssertionResult<T> box,
+            Func<int, string> failure, bool isSkipped)
+            => Capture(actual, box, l => index >= 0 && index < l.Count ? (true, l[index]) : (false, default!),
+                l => failure(l.Count), isSkipped);
+
+        public static CheckOperation HasFirst<T>(IEnumerable<T>? actual, AssertionResult<T> box, bool isSkipped)
+            => Capture(actual, box, l => l.Count > 0 ? (true, l[0]) : (false, default!),
+                _ => "Expected non-empty collection", isSkipped);
+
+        public static CheckOperation HasLast<T>(IEnumerable<T>? actual, AssertionResult<T> box, bool isSkipped)
+            => Capture(actual, box, l => l.Count > 0 ? (true, l[l.Count - 1]) : (false, default!),
+                _ => "Expected non-empty collection", isSkipped);
+
+        public static CheckOperation ContainsMatch<T>(IEnumerable<T>? actual, Func<T, bool> predicate, AssertionResult<T> box,
+            string? predicateExpr, bool isSkipped)
+            => Capture(actual, box,
+                l =>
                 {
-                    continue;
-                }
-
-                item = candidate;
-                return true;
-            }
-
-            return false;
-        }
-
-        public static CheckOperation HasMatch<T>(IEnumerable<T>? actual, bool foundAny, string failurePrefix, string? predicateExpr, bool isSkipped)
-            => CheckOperation.Sync(
-                () => foundAny,
-                () => actual is null
-                    ? "Expected a collection, but was null"
-                    : $"{failurePrefix} {predicateExpr ?? "<predicate>"}",
+                    foreach (var candidate in l)
+                        if (predicate(candidate)) return (true, candidate);
+                    return (false, default!);
+                },
+                l => $"Expected collection to contain an item matching: {predicateExpr ?? "<predicate>"}{Seen(l)}",
                 isSkipped);
 
         public static CheckOperation Contains<T>(IEnumerable<T>? actual, T expected, bool isSkipped)

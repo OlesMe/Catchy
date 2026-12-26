@@ -41,80 +41,76 @@ namespace Catchy
 			return a;
 		}
 
-        /// <summary>Asserts that the collection has exactly one item, and captures it in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection has exactly one item. <paramref name="item"/> holds it once the chain has run and
+        /// the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> HasSingleItem<T>(this ValueAssertions<IEnumerable<T>?> a, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> HasSingleItem<T>(this ValueAssertions<IEnumerable<T>?> a, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            item = captured is { Count: 1 } ? captured[0] : default;
+            var box = new AssertionResult<T>(); item = box;
             a.Link("HasSingleItem", itemExpr);
-            a.Op(op => CheckOperation.Sync(
-                () => captured is { Count: 1 },
-                () => captured is null ? "Expected a collection, but was null" : $"Expected exactly one item, but had {captured.Count}",
-                op.IsSkipped()));
+            a.Op(a => CollectionChecks.HasSingleItem(a.GetValue(), box, a.IsSkipped()));
             return a;
         }
 
-        /// <summary>Asserts that the collection has an element at position <paramref name="index"/>, and captures it in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection has an element at position <paramref name="index"/>. <paramref name="item"/> holds
+        /// it once the chain has run and the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> HasItemAt<T>(this ValueAssertions<IEnumerable<T>?> a, int index, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> HasItemAt<T>(this ValueAssertions<IEnumerable<T>?> a, int index, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            item = captured is not null && captured.Count > index ? captured[index] : default;
+            var box = new AssertionResult<T>(); item = box;
             a.Link("HasItemAt", itemExpr);
-            a.Op(op => CheckOperation.Sync(
-                () => captured is not null && captured.Count > index,
-                () => captured is null ? "Expected a collection, but was null" : $"Expected at least {index + 1} items, but had {captured.Count}",
-                op.IsSkipped()));
+            a.Op(a => CollectionChecks.HasItemAt(a.GetValue(), index, box,
+                count => $"Expected at least {index + 1} items, but had {count}", a.IsSkipped()));
             return a;
         }
 
-        /// <summary>Asserts that the collection is non-empty and captures its first element in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection is non-empty. <paramref name="item"/> holds its first element once the chain has
+        /// run and the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> HasFirst<T>(this ValueAssertions<IEnumerable<T>?> a, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> HasFirst<T>(this ValueAssertions<IEnumerable<T>?> a, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            item = captured is { Count: > 0 } ? captured[0] : default;
+            var box = new AssertionResult<T>(); item = box;
             a.Link("HasFirst", itemExpr);
-            a.Op(op => CheckOperation.Sync(
-                () => captured is { Count: > 0 },
-                () => captured is null ? "Expected a collection, but was null" : "Expected non-empty collection",
-                op.IsSkipped()));
+            a.Op(a => CollectionChecks.HasFirst(a.GetValue(), box, a.IsSkipped()));
             return a;
         }
 
-        /// <summary>Asserts that the collection is non-empty and captures its last element in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection is non-empty. <paramref name="item"/> holds its last element once the chain has
+        /// run and the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> HasLast<T>(this ValueAssertions<IEnumerable<T>?> a, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> HasLast<T>(this ValueAssertions<IEnumerable<T>?> a, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            item = captured is { Count: > 0 } ? captured.Last() : default;
+            var box = new AssertionResult<T>(); item = box;
             a.Link("HasLast", itemExpr);
-            a.Op(op => CheckOperation.Sync(
-                () => captured is { Count: > 0 },
-                () => captured is null ? "Expected a collection, but was null" : "Expected non-empty collection",
-                op.IsSkipped()));
+            a.Op(a => CollectionChecks.HasLast(a.GetValue(), box, a.IsSkipped()));
             return a;
         }
 
-        /// <summary>Asserts that the collection has a valid element at <paramref name="index"/> and captures it in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection has a valid element at <paramref name="index"/>. <paramref name="item"/> holds it
+        /// once the chain has run and the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> HasElementAt<T>(this ValueAssertions<IEnumerable<T>?> a, int index, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> HasElementAt<T>(this ValueAssertions<IEnumerable<T>?> a, int index, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(index))] string? expr = null,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            bool valid = captured is not null && index >= 0 && index < captured.Count;
-            item = valid ? captured![index] : default;
+            var box = new AssertionResult<T>(); item = box;
             a.Link("HasElementAt", expr, itemExpr);
-            a.Op(op => CheckOperation.Sync(
-                () => valid,
-                () => captured is null ? "Expected a collection, but was null" : $"Expected element at index {index}, but count was {captured.Count}",
-                op.IsSkipped()));
+            a.Op(a => CollectionChecks.HasItemAt(a.GetValue(), index, box,
+                count => $"Expected element at index {index}, but count was {count}", a.IsSkipped()));
             return a;
         }
 
@@ -158,16 +154,18 @@ namespace Catchy
          [CallerArgumentExpression(nameof(expected))] string? expr = null)
         { a.Link("Contains", expr); a.Op(a => CollectionChecks.Contains(a.GetValue(), expected, a.IsSkipped())); return a; }
 
-        /// <summary>Asserts that the collection contains an element matching <paramref name="predicate"/> and captures it in <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection contains an element matching <paramref name="predicate"/>. <paramref name="item"/>
+        /// holds the first match once the chain has run and the check passed (<c>item.Value</c>).
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> Contains<T>(this ValueAssertions<IEnumerable<T>?> a, Func<T, bool> predicate, out T? item,
+        public static ValueAssertions<IEnumerable<T>?> Contains<T>(this ValueAssertions<IEnumerable<T>?> a, Func<T, bool> predicate, out AssertionResult<T> item,
             [CallerArgumentExpression(nameof(predicate))] string? expr = null,
             [CallerArgumentExpression(nameof(item))] string? itemExpr = null)
         {
-            var captured = Materialize(a.GetValue());
-            var foundAny = CollectionChecks.TryFindFirstMatch(captured, predicate, out item);
+            var box = new AssertionResult<T>(); item = box;
             a.Link("Contains", expr, itemExpr);
-            a.Op(op => CollectionChecks.HasMatch(captured, foundAny, "Expected collection to contain an item matching:", expr, op.IsSkipped()));
+            a.Op(a => CollectionChecks.ContainsMatch(a.GetValue(), predicate, box, expr, a.IsSkipped()));
             return a;
         }
 

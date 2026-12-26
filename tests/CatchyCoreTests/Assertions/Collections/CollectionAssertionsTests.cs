@@ -1,4 +1,4 @@
-using Catchy;
+using Catchy;
 using CatchyCoreTests.Helpers;
 using CatchyTestHelpers;
 using static Catchy.StatelessAlias;
@@ -69,7 +69,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).HasSingleItem(out var item);
-            await Check.That(item).Is(42);
+            await Check.That(item.Value).Is(42);
         }
 
         [Fact]
@@ -148,7 +148,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).Contains(x => x > 3, out var matched);
-            await Check.That(matched).IsGreaterThan(3);
+            await Check.That(matched.Value).IsGreaterThan(3);
         }
 
         [Fact]
@@ -301,7 +301,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).HasFirst(out var first);
-            await Check.That(first).Is(10);
+            await Check.That(first.Value).Is(10);
         }
 
         [Fact]
@@ -330,7 +330,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).HasLast(out var last);
-            await Check.That(last).Is(30);
+            await Check.That(last.Value).Is(30);
         }
 
         [Fact]
@@ -341,7 +341,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).HasItemAt(1, out var item);
-            await Check.That(item).Is("b");
+            await Check.That(item.Value).Is("b");
         }
 
         [Fact]
@@ -370,7 +370,7 @@ namespace CatchyCoreTests.Assertions.Collections
 
             // Act & Verify
             await Check.That(items).HasElementAt(2, out var item);
-            await Check.That(item).Is("c");
+            await Check.That(item.Value).Is("c");
         }
 
         [Fact]
