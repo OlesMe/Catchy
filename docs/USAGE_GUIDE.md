@@ -516,6 +516,22 @@ await Assert.That(value).Is(1).When(isEnabled);
 await Assert.That(value).Is(1).WhenNot(isDisabled);
 ```
 
+### String comparison: `.IgnoringCase()`, `.IgnoringLineEndings()`
+
+The string comparisons of a chain are ordinal and see line endings as they are, unless the chain says otherwise:
+
+```csharp
+await Assert.That(report).Is(expectedReport).IgnoringLineEndings();               // \r\n, \r and \n are the same
+await Assert.That(log).Contains("error: timeout").IgnoringCase();
+await Assert.That(text).StartsWith("Total\n").IgnoringLineEndings().IgnoringCase();
+```
+
+`.UsingOrdinal()`, `.UsingCurrentCulture()` and `.UsingInvariantCulture()` choose the comparison; `.RespectingCase()` and
+`.RespectingLineEndings()` undo a setting made for the asserter (`DefaultStringComparison`, `IgnoreLineEndings`).
+`.IgnoringLineEndings()` applies to `Is`, `IsNot`, `IsOneOf`, `Contains`, `DoesNotContain`, `ContainsAll`,
+`ContainsAny`, `StartsWith`, `DoesNotStartWith`, `EndsWith` and `DoesNotEndWith`; a failing `Is` names the mode and
+points at the first difference that counts.
+
 ## Execution Wrappers (Advanced)
 
 Wrappers provide cross-cutting concerns around assertion execution:
@@ -684,6 +700,10 @@ await Task.Run(async () =>
 await Assert.That(a).Is(b);
 await Assert.That(n).IsGreaterThan(0);
 await Assert.That(text).Contains("hello");
+
+// Numbers within a tolerance: absolute, or relative to the expected value
+await Assert.That(ratio).IsCloseTo(0.5, 0.001);
+await Assert.That(total).IsCloseTo(100.0, Tolerance.Relative(0.01));             // at most 1% of 100
 
 // Collections
 await Assert.That(collection).HasCount(5);

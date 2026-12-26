@@ -87,6 +87,11 @@ namespace Catchy
         public double? DefaultFloatTolerance { get; set; }
         public bool TreatNullAsDefault { get; set; }
         public StringComparison DefaultStringComparison { get; set; } = StringComparison.Ordinal;
+        /// <summary>
+        /// String comparisons treat <c>\r\n</c>, <c>\r</c> and <c>\n</c> as the same line ending
+        /// (<c>IgnoringLineEndings()</c> per chain).
+        /// </summary>
+        public bool IgnoreLineEndings { get; set; }
         public int MaxStringDisplayLength { get; set; } = 120;
         public int MaxCollectionDisplayItems { get; set; } = 20;
         public int MaxChainLinkLength { get; set; } = 60;
@@ -131,6 +136,7 @@ namespace Catchy
                 DefaultFloatTolerance = this.DefaultFloatTolerance,
                 TreatNullAsDefault = this.TreatNullAsDefault,
                 DefaultStringComparison = this.DefaultStringComparison,
+                IgnoreLineEndings = this.IgnoreLineEndings,
                 MaxStringDisplayLength = this.MaxStringDisplayLength,
                 MaxCollectionDisplayItems = this.MaxCollectionDisplayItems,
                 MaxChainLinkLength = this.MaxChainLinkLength,
