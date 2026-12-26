@@ -32,6 +32,13 @@ public class AwaitAssertionCodeFix : CodeFixProvider
             return;
         }
 
+        // A chain dropped as the body of a lambda that returns nothing: neither await nor `_ =` fits there, the lambda
+        // itself has to change (async x => await ...).
+        if (node.Parent is LambdaExpressionSyntax)
+        {
+            return;
+        }
+
         context.RegisterCodeFix(
             CodeAction.Create("Add await", c => AddAwaitAsync(context.Document, node, c), nameof(AddAwaitAsync)),
             context.Diagnostics);

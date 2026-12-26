@@ -6,7 +6,7 @@ using static Catchy.StatelessAlias;
 namespace CatchyCoreTests.Core
 {
     /// <summary>
-    /// Typed DeepEqualRule with explicit Match / Exclude mappings.
+    /// Typed DeepEqualRule: members by name with Match / Exclude (For), or only Match pairs (Explicit).
     /// Covers: inline builder passed to assertion, inline configure lambda, registry.
     /// </summary>
     public class CustomRuleTests : IDisposable
@@ -27,7 +27,7 @@ namespace CatchyCoreTests.Core
             var dto = new UserDto(99, "Alice", "different@test.com", 30); // Id and Email differ
 
             // Rule: only compare Name + Age
-            var rule = DeepEqualRule.For<UserEntity, UserDto>()
+            var rule = DeepEqualRule.Explicit<UserEntity, UserDto>()
                 .Match(e => e.Name, d => d.Name)
                 .Match(e => e.Age, d => d.Age);
 
@@ -52,7 +52,7 @@ namespace CatchyCoreTests.Core
         }
 
         [Fact]
-        public async Task PreBuiltRule_WithAutoMatch_ShouldMapCommonPropertiesAutomatically()
+        public async Task PreBuiltRule_ForComparesMembersByName()
         {
             var entity = new UserEntity(1, "Alice", "a@b.com", 30);
             var dto = new UserDto(1, "Alice", "a@b.com", 30);
@@ -63,7 +63,7 @@ namespace CatchyCoreTests.Core
         }
 
         [Fact]
-        public async Task PreBuiltRule_WithAutoMatchAndExclusion_ShouldPassWhenExcludedDiffers()
+        public async Task PreBuiltRule_ExclusionPassesWhenExcludedDiffers()
         {
             var entity = new UserEntity(1, "Alice", "a@b.com", 30);
             var dto = new UserDto(1, "Alice", "totally-different@x.com", 30);
@@ -93,14 +93,14 @@ namespace CatchyCoreTests.Core
         // Overload (3): inline configure lambda
 
         [Fact]
-        public async Task InlineLambdaRule_ShouldPass_WhenConfiguredMatchPasses()
+        public async Task InlineLambdaRule_ShouldPass_WhenMatchesAndOtherMembersAgree()
         {
             var entity = new UserEntity(1, "Alice", "a@b.com", 30);
-            var dto = new UserDto(99, "Alice", "different@x.com", 30);
+            var dto = new UserDto(1, "ALICE", "a@b.com", 30);
 
             await Check.That(entity).IsEquivalentTo(dto)
                 .With((DeepEqualRule<UserEntity, UserDto> b) => b
-                    .Match(e => e.Name, d => d.Name)
+                    .Match(e => e.Name, d => d.Name, StringComparer.OrdinalIgnoreCase)
                     .Match(e => e.Age, d => d.Age));
         }
 
@@ -121,14 +121,13 @@ namespace CatchyCoreTests.Core
         }
 
         [Fact]
-        public async Task InlineLambdaRule_AutoMatchWithExclusion_ShouldIgnoreExcluded()
+        public async Task InlineLambdaRule_ExclusionIgnoresExcluded()
         {
             var entity = new UserEntity(1, "Alice", "a@b.com", 30);
             var dto = new UserDto(1, "Alice", "DIFFERENT@b.com", 30);
 
             await Check.That<UserEntity>(entity).IsEquivalentTo(dto)
                 .With((DeepEqualRule<UserEntity, UserDto> b) => b
-                    .WithAutoMatch()
                     .Exclude(e => e.Email));
         }
 

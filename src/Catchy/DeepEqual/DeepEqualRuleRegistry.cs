@@ -2,17 +2,22 @@ namespace Catchy.Sdk
 {
     public static class DeepEqualRuleRegistry
     {
-        private static readonly Dictionary<(Type, Type), Func<object?, object?, bool>> _rules = [];
+        private static readonly Dictionary<(Type, Type), DeepEqualRuleEntry> _rules = [];
         private static readonly object _lock = new();
 
         public static void Register<TSource, TTarget>(
             Func<TSource, TTarget, bool> compare, bool replace = true)
+            => Register(DeepEqualRuleEntry.Of(compare, null), replace, typeof(TSource), typeof(TTarget));
+
+        internal static void Register<TSource, TTarget>(CompiledDeepEqualRule<TSource, TTarget> rule, bool replace = true)
+            => Register(DeepEqualRuleEntry.Of<TSource, TTarget>(rule.AreEqual, rule.Differences), replace, typeof(TSource), typeof(TTarget));
+
+        private static void Register(DeepEqualRuleEntry entry, bool replace, Type source, Type target)
         {
-            var key = (typeof(TSource), typeof(TTarget));
             lock (_lock)
             {
-                if (!replace && _rules.ContainsKey(key)) return;
-                _rules[key] = (a, b) => a is TSource s && b is TTarget t && compare(s, t);
+                if (!replace && _rules.ContainsKey((source, target))) return;
+                _rules[(source, target)] = entry;
             }
         }
 
@@ -28,13 +33,18 @@ namespace Catchy.Sdk
             if (a is null || b is null) return false;
             lock (_lock)
             {
-                if (_rules.TryGetValue((a.GetType(), b.GetType()), out var fn))
+                if (_rules.TryGetValue((a.GetType(), b.GetType()), out var entry))
                 {
-                    result = fn(a, b);
+                    result = entry.Compare(a, b);
                     return true;
                 }
             }
             return false;
+        }
+
+        internal static DeepEqualRuleEntry? Find(object a, object b)
+        {
+            lock (_lock) return _rules.TryGetValue((a.GetType(), b.GetType()), out var entry) ? entry : null;
         }
     }
 }

@@ -75,7 +75,7 @@ namespace Catchy.SourceGenerator
             {
                 sb.AppendLine($"            if (!global::Catchy.Sdk.DeepEqualRuleRegistry.HasRule<{model.FullTypeName}, {cross.TargetTypeFullName}>())");
                 sb.AppendLine("            {");
-                sb.AppendLine($"                var rule = global::Catchy.DeepEqualRule.For<{model.FullTypeName}, {cross.TargetTypeFullName}>(disableReflection: true);");
+                sb.AppendLine($"                var rule = global::Catchy.DeepEqualRule.Explicit<{model.FullTypeName}, {cross.TargetTypeFullName}>();");
 
                 foreach (var map in cross.FieldMaps)
                 {
@@ -942,7 +942,7 @@ namespace Catchy.SourceGenerator
             {
                 sb.AppendLine($"            if (!global::Catchy.Sdk.DeepEqualRuleRegistry.HasRule<{rule.SourceTypeFullName}, {rule.TargetTypeFullName}>())");
                 sb.AppendLine("            {");
-                sb.AppendLine($"                var ruleBuilder = global::Catchy.DeepEqualRule.For<{rule.SourceTypeFullName}, {rule.TargetTypeFullName}>(disableReflection: true);");
+                sb.AppendLine($"                var ruleBuilder = global::Catchy.DeepEqualRule.Explicit<{rule.SourceTypeFullName}, {rule.TargetTypeFullName}>();");
 
                 foreach (var map in rule.MemberMaps)
                 {

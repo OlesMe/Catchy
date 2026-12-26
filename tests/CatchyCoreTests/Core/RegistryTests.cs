@@ -26,7 +26,7 @@ namespace CatchyCoreTests.Core
         public async Task RegisteredRule_ShouldBeUsedAutomatically_InDefaultIsEquivalentTo()
         {
             // Register a rule that maps only Id + Name (ignores Email, Age)
-            DeepEqualRule.For<UserEntity, UserDto>()
+            DeepEqualRule.Explicit<UserEntity, UserDto>()
                 .Match(e => e.Id, d => d.Id)
                 .Match(e => e.Name, d => d.Name)
                 .Register();

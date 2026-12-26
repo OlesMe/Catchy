@@ -181,13 +181,29 @@ namespace Catchy.Sdk
                 isSkipped);
         }
 
+        // Options and rules are read when the check runs: a trailing With(...) sets them after the check is built.
         public static CheckOperation ContainsEquivalentOf<T>(IEnumerable<T>? actual, T item,
-            EqualsOptions opts, string? expr, bool isSkipped)
+            Func<EqualsOptions> getOptions, Func<DeepEqualRuleContainer?> getLocalRules, string? expr, bool isSkipped)
             => CheckOperation.Sync(
-                () => actual?.Any(x => DeepEqualEngine.AreEqualObjects(x, item, opts)) == true,
+                () => actual?.Any(x => DeepEqualEngine.AreEqualObjects(x, item, getOptions(), getLocalRules())) == true,
                 () => actual is null ? "Expected a collection, but was null"
-                    : $"Expected collection to contain an item equivalent to {ExprFormat.Inline(item, expr)}",
+                    : NoEquivalent(actual, item, getOptions(), getLocalRules(), expr),
                 isSkipped);
+
+        // The item with the fewest differences is shown with them: usually the one that was meant.
+        static string NoEquivalent<T>(IEnumerable<T> actual, T item, EqualsOptions opts, DeepEqualRuleContainer? localRules, string? expr)
+        {
+            var sb = new System.Text.StringBuilder(
+                $"Expected collection to contain an item equivalent to {ExprFormat.Inline(item, expr)}, but was [{FmtItems(actual)}]");
+            var closest = actual
+                .Select((x, i) => (Index: i, Diffs: DeepEqualEngine.GetDiffs(x, item, opts, localRules).ToList()))
+                .Where(c => c.Diffs.Count > 0)
+                .OrderBy(c => c.Diffs.Count)
+                .FirstOrDefault();
+            if (closest.Diffs is { Count: > 0 })
+                sb.Append($"\n  closest is [{closest.Index}]:\n  {string.Join("\n  ", closest.Diffs)}");
+            return sb.Append(DeepEqualEngine.DescribeComparison(opts, localRules)).ToString();
+        }
 
         public static CheckOperation HasDistinctItems<T>(IEnumerable<T>? actual, bool isSkipped)
             => CheckOperation.Sync(
@@ -272,29 +288,116 @@ namespace Catchy.Sdk
                     : "Expected collection to be ordered descending by key",
                 isSkipped);
 
+        // An inspector fails by throwing: a Catchy assertion it awaits or any other exception, such as a test
+        // framework's own assertion. The failures are kept from the run for the message, so inspectors run once.
         public static CheckOperation SatisfyRespectively<T>(IEnumerable<T>? actual,
-            Action<T>[] inspectors, bool isSkipped)
-            => CheckOperation.Sync(
-                () =>
+            Func<T, Task>[] inspectors, bool isSkipped)
+        {
+            List<string> failures = [];
+            List<T> items = [];
+            return CheckOperation.Async(
+                async () =>
                 {
-                    if (actual is null || actual.Count() != inspectors.Length) return false;
-                    for (int i = 0; i < inspectors.Length; i++)
-                        try { inspectors[i](actual.ElementAt(i)); }
-                        catch (AssertionException) { return false; }
-                    return true;
+                    failures = [];
+                    if (actual is null) return false;
+                    items = [.. actual];
+                    if (items.Count != inspectors.Length) return false;
+                    for (int i = 0; i < items.Count; i++)
+                        if (await Inspect(inspectors[i], items[i]).ConfigureAwait(false) is { } failure)
+                            failures.Add($"  [{i}] {failure}");
+                    return failures.Count == 0;
                 },
-                () =>
-                {
-                    if (actual is null) return "Expected a collection, but was null";
-                    if (actual.Count() != inspectors.Length)
-                        return $"Expected {inspectors.Length} items for respective inspection, but had {actual.Count()}";
-                    var errors = new List<string>();
-                    for (int i = 0; i < inspectors.Length; i++)
-                        try { inspectors[i](actual.ElementAt(i)); }
-                        catch (AssertionException ex) { errors.Add($"[{i}] {ex.Body ?? ex.Message}"); }
-                    return $"Collection failed {errors.Count} respective inspection(s):\n{string.Join("\n", errors)}";
-                },
+                () => NotOnePerInspector(actual, items, inspectors.Length)
+                    ?? $"Expected each item to satisfy its inspector, but {failures.Count} did not:\n{string.Join("\n", failures)}",
                 isSkipped);
+        }
+
+        // Each inspector is run against every item, then items are paired with inspectors so that every inspector has
+        // an item of its own that satisfies it.
+        public static CheckOperation SatisfyInAnyOrder<T>(IEnumerable<T>? actual,
+            Func<T, Task>[] inspectors, bool isSkipped)
+        {
+            List<T> items = [];
+            string?[,] results = new string?[0, 0];
+            int[] itemOf = [];
+            return CheckOperation.Async(
+                async () =>
+                {
+                    if (actual is null) return false;
+                    items = [.. actual];
+                    if (items.Count != inspectors.Length) return false;
+                    results = new string?[inspectors.Length, items.Count];
+                    for (int i = 0; i < inspectors.Length; i++)
+                        for (int j = 0; j < items.Count; j++)
+                            results[i, j] = await Inspect(inspectors[i], items[j]).ConfigureAwait(false);
+                    itemOf = Pair(inspectors.Length, items.Count, (i, j) => results[i, j] is null);
+                    return itemOf.All(j => j >= 0);
+                },
+                () => NotOnePerInspector(actual, items, inspectors.Length) ?? Unsatisfied(items, results, itemOf),
+                isSkipped);
+        }
+
+        static string? NotOnePerInspector<T>(IEnumerable<T>? actual, List<T> items, int inspectors)
+        {
+            if (actual is null) return "Expected a collection, but was null";
+            return items.Count == inspectors ? null
+                : $"Expected {inspectors} item(s), one per inspector, but had {items.Count}{Seen(items)}";
+        }
+
+        static string Unsatisfied<T>(List<T> items, string?[,] results, int[] itemOf)
+        {
+            var sb = new System.Text.StringBuilder(
+                $"Expected each inspector to be satisfied by an item of its own, in any order, but was [{FmtItems(items)}]");
+            for (int i = 0; i < itemOf.Length; i++)
+            {
+                if (itemOf[i] >= 0) continue;
+                var satisfiedBy = Enumerable.Range(0, items.Count).Where(j => results[i, j] is null).ToList();
+                if (satisfiedBy.Count > 0)
+                {
+                    sb.Append($"\n  inspector [{i}] is satisfied only by item(s) [{string.Join(", ", satisfiedBy)}], each needed by another inspector");
+                    continue;
+                }
+                sb.Append($"\n  inspector [{i}] is satisfied by no item:");
+                for (int j = 0; j < items.Count; j++)
+                    sb.Append($"\n    [{j}] {results[i, j]!.Replace("\n", "\n    ")}");
+            }
+            return sb.ToString();
+        }
+
+        // A maximum pairing of inspectors with items (augmenting paths): itemOf[i] is inspector i's item, or -1.
+        static int[] Pair(int inspectors, int items, Func<int, int, bool> fits)
+        {
+            var itemOf = Enumerable.Repeat(-1, inspectors).ToArray();
+            var inspectorOf = Enumerable.Repeat(-1, items).ToArray();
+            bool Augment(int i, bool[] seen)
+            {
+                for (int j = 0; j < items; j++)
+                {
+                    if (!fits(i, j) || seen[j]) continue;
+                    seen[j] = true;
+                    if (inspectorOf[j] < 0 || Augment(inspectorOf[j], seen))
+                    {
+                        itemOf[i] = j;
+                        inspectorOf[j] = i;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            for (int i = 0; i < inspectors; i++) Augment(i, new bool[items]);
+            return itemOf;
+        }
+
+        static async Task<string?> Inspect<T>(Func<T, Task> inspector, T item)
+        {
+            try
+            {
+                await inspector(item).ConfigureAwait(false);
+                return null;
+            }
+            catch (AssertionException ex) { return ex.Body ?? ex.Message; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { return ex.Message; }
+        }
 
         public static CheckOperation AllSatisfy<T>(
             IEnumerable<T>? actual, Func<T, bool> predicate,
@@ -389,7 +492,8 @@ namespace Catchy.Sdk
                     if (actual is null) return "Expected a collection, but was null";
                     var opts = getOptions();
                     var localRules = getLocalRules();
-                    return NotEquivalent(actual, expList, (x, e) => DeepEqualEngine.AreEqualObjects(x, e, opts, localRules));
+                    return NotEquivalent(actual, expList, (x, e) => DeepEqualEngine.AreEqualObjects(x, e, opts, localRules))
+                        + DeepEqualEngine.DescribeComparison(opts, localRules);
                 },
                 isSkipped);
         }
@@ -418,7 +522,8 @@ namespace Catchy.Sdk
                     }
                     return rem.Count != 0;
                 },
-                () => $"Expected collection not to be equivalent to [{FmtItems(expList)}], but it was",
+                () => $"Expected collection not to be equivalent to [{FmtItems(expList)}], but it was"
+                    + DeepEqualEngine.DescribeComparison(getOptions(), getLocalRules()),
                 isSkipped);
         }
 

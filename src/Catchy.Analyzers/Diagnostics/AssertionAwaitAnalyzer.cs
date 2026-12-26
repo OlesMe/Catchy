@@ -67,7 +67,7 @@ namespace Catchy.Analyzers.Diagnostics
                 ctx.ReportDiagnostic(detachedDiag);
             }
 
-            if (!IsUnconsumedAssertionPattern(invocation))
+            if (!IsUnconsumedAssertionPattern(invocation, ctx.SemanticModel))
                 return;
 
             // report diagnostic at invocation location (message does not reference symbols/names)
@@ -75,7 +75,7 @@ namespace Catchy.Analyzers.Diagnostics
             ctx.ReportDiagnostic(diag);
         }
 
-        private static bool IsUnconsumedAssertionPattern(InvocationExpressionSyntax invocation)
+        private static bool IsUnconsumedAssertionPattern(InvocationExpressionSyntax invocation, SemanticModel semanticModel)
         {
             ExpressionSyntax current = invocation;
             while (current.Parent is ParenthesizedExpressionSyntax parenthesized)
@@ -83,8 +83,15 @@ namespace Catchy.Analyzers.Diagnostics
 
             return current.Parent is ExpressionStatementSyntax
                 || current.Parent is EqualsValueClauseSyntax
-                || current.Parent is AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax };
+                || current.Parent is AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax }
+                || IsDiscardedLambdaBody(current, semanticModel);
         }
+
+        // x => Assert.That(x).Is(1) passed as an Action<T>: the lambda returns nothing, so the chain is dropped unawaited.
+        internal static bool IsDiscardedLambdaBody(ExpressionSyntax body, SemanticModel semanticModel)
+            => body.Parent is LambdaExpressionSyntax lambda
+                && lambda.ExpressionBody == body
+                && semanticModel.GetTypeInfo(lambda).ConvertedType is INamedTypeSymbol { DelegateInvokeMethod.ReturnsVoid: true };
 
         private static bool IsDetachedAmbientSoftAssertion(
             InvocationExpressionSyntax invocation,
