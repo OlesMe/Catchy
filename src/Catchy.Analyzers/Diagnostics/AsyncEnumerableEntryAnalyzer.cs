@@ -9,8 +9,8 @@ namespace Catchy.Analyzers.Diagnostics
 {
     /// <summary>
     /// CATCHY003: an <c>IAsyncEnumerable&lt;T&gt;</c> passed to <c>That(...)</c> as it is starts the object chain, which
-    /// asserts on the sequence object rather than on its items. The collection chain over its items starts from a
-    /// function: <c>That(() => sequence)</c>.
+    /// asserts on the sequence object rather than on its items. Collection assertions take the items read first:
+    /// <c>That(await sequence.ToListAsync())</c>.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class AsyncEnumerableEntryAnalyzer : DiagnosticAnalyzer
@@ -20,11 +20,11 @@ namespace Catchy.Analyzers.Diagnostics
         private static readonly DiagnosticDescriptor Rule = new(
             DiagnosticId,
             title: "An IAsyncEnumerable<T> passed to That(...) is asserted as an object",
-            messageFormat: "'{0}' is an IAsyncEnumerable<T>: That(...) asserts on the sequence object, not on its items; pass a function, That(() => {0})",
+            messageFormat: "'{0}' is an IAsyncEnumerable<T>: That(...) asserts on the sequence object, not on its items; read them first, That(await {0}.ToListAsync())",
             category: "Usage",
             DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "Collection assertions over the items of an IAsyncEnumerable<T> start from a function that returns it, so the sequence is created and read when the chain runs. Passed as it is, the sequence starts the object chain.");
+            description: "Catchy has no entry for IAsyncEnumerable<T>: passed as it is, the sequence starts the object chain over the sequence object. Collection assertions take its items, read first with ToListAsync (System.Linq.AsyncEnumerable in .NET 10, the System.Linq.Async package before it).");
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
 
