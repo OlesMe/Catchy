@@ -13,6 +13,17 @@ namespace Catchy.Sdk
         static string Seen<T>(IEnumerable<T> items) => $": [{FmtItems(items)}]";
         static EqualityComparer<T> Eq<T>() => EqualityComparer<T>.Default;
 
+        // An equivalence failure: what the collection held and, item by item, what was missing and what was extra.
+        static string NotEquivalent<T>(IEnumerable<T> actual, IEnumerable<T> expected, Func<T, T, bool> equal, string suffix = "")
+        {
+            var (extra, missing) = DeepEqualEngine.Unmatched(actual, expected, equal);
+            var sb = new System.Text.StringBuilder(
+                $"Expected collection to be equivalent to [{FmtItems(expected)}]{suffix}, but was [{FmtItems(actual)}]");
+            if (missing.Count > 0) sb.Append($"\n  missing: [{FmtItems(missing)}]");
+            if (extra.Count > 0) sb.Append($"\n  extra:   [{FmtItems(extra)}]");
+            return sb.ToString();
+        }
+
         public static CheckOperation IsEmpty<T>(IEnumerable<T>? actual, bool isSkipped)
             => CheckOperation.Sync(
                 () => actual is not null && !actual.Any(),
@@ -378,7 +389,13 @@ namespace Catchy.Sdk
                     }
                     return rem.Count == 0;
                 },
-                () => actual is null ? "Expected a collection, but was null" : $"Expected collection to be equivalent to [{FmtItems(expList)}]",
+                () =>
+                {
+                    if (actual is null) return "Expected a collection, but was null";
+                    var opts = getOptions();
+                    var localRules = getLocalRules();
+                    return NotEquivalent(actual, expList, (x, e) => DeepEqualEngine.AreEqualObjects(x, e, opts, localRules));
+                },
                 isSkipped);
         }
 
@@ -425,7 +442,7 @@ namespace Catchy.Sdk
                     }
                     return rem.Count == 0;
                 },
-                () => actual is null ? "Expected a collection, but was null" : $"Expected collection to be equivalent to [{FmtItems(expList)}] (by rule)",
+                () => actual is null ? "Expected a collection, but was null" : NotEquivalent(actual, expList, (x, e) => rule.AreEqualObjects(x, e), " (by rule)"),
                 isSkipped);
 
         public static CheckOperation IsSequenceEqualTo<T>(IEnumerable<T>? actual, IEnumerable<T> expected, bool isSkipped)
@@ -434,7 +451,18 @@ namespace Catchy.Sdk
             return CheckOperation.Sync(
                 () => actual is not null && actual.Count() == expList.Count()
                     && !actual.Where((x, i) => !Eq<T>().Equals(x, expList.ElementAt(i))).Any(),
-                () => actual is null ? "Expected a collection, but was null" : $"Expected collection to equal [{FmtItems(expList)}] (same order)",
+                () =>
+                {
+                    if (actual is null) return "Expected a collection, but was null";
+                    var list = actual.ToList();
+                    var exp = expList.ToList();
+                    int at = 0;
+                    while (at < list.Count && at < exp.Count && Eq<T>().Equals(list[at], exp[at])) at++;
+                    var where = at < list.Count && at < exp.Count
+                        ? $"\n  first difference at [{at}]: {Fmt(list[at])} != {Fmt(exp[at])}"
+                        : $"\n  {list.Count} item(s), expected {exp.Count}";
+                    return $"Expected collection to equal [{FmtItems(exp)}] (same order), but was [{FmtItems(list)}]{where}";
+                },
                 isSkipped);
         }
 

@@ -434,6 +434,9 @@ namespace Catchy.Sdk
 
         // The one place that lays out a failure message: chain, Because, body, hints, truncated links, duration, source.
         private (string chain, string message) FormatFailure(IReadOnlyList<string> links, string body, string? hints, TimeSpan duration)
+            => MessageCulture.Invariant(() => FormatFailureCore(links, body, hints, duration));
+
+        private (string chain, string message) FormatFailureCore(IReadOnlyList<string> links, string body, string? hints, TimeSpan duration)
         {
             var (chain, trunc) = ChainRenderer.Render(links, Settings.MaxChainLinkLength);
             var sb = new StringBuilder();
@@ -463,20 +466,21 @@ namespace Catchy.Sdk
         [DebuggerHidden, StackTraceHidden]
         public async Task ThrowAsync(CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
         {
-            var (chain, message) = FormatFailure(links, op.FailBecause(), BuildHints(op.HintsFactory?.Invoke()), duration);
+            var body = op.FailBecause();
+            var (chain, message) = FormatFailure(links, body, MessageCulture.Invariant(() => BuildHints(op.HintsFactory?.Invoke())), duration);
             var innerExceptions = op.InnerExceptionsFactory?.Invoke();
 
             AssertionException ex = innerExceptions is { Count: > 0 }
                 ? new AggregateAssertionException(innerExceptions, message)
                 {
                     Chain = chain,
-                    Body = op.FailBecause(),
+                    Body = body,
                     AssertionSource = Source
                 }
                 : new AssertionException(message)
                 {
                     Chain = chain,
-                    Body = op.FailBecause(),
+                    Body = body,
                     AssertionSource = Source
                 };
 

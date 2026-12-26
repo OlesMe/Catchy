@@ -22,8 +22,8 @@ namespace Catchy.Sdk
             AppendContext(sb, "  expected: ", expected, firstDiff);
             AppendContext(sb, "  actual:   ", actual, firstDiff);
 
-            // Arrow pointer
-            int paddingStart = "  expected: ".Length + Math.Min(firstDiff, ContextChars);
+            // Arrow pointer, under the first differing character (past the leading "…" when the context is cut)
+            int paddingStart = "  expected: ".Length + Math.Min(firstDiff, ContextChars) + (firstDiff > ContextChars ? 1 : 0);
             sb.Append(new string(' ', paddingStart));
             sb.Append('^');
 
@@ -38,7 +38,8 @@ namespace Catchy.Sdk
             if (start > 0) sb.Append("…");
             var slice = s.Substring(start, end - start);
             if (slice.Length > MaxDiffDisplay) slice = slice.Substring(0, MaxDiffDisplay);
-            sb.Append(slice.Replace("\n", "⏎").Replace("\r", "⏎").Replace("\t", "→"));
+            // One visible character per control character, so the caret stays aligned and CRLF reads as two characters.
+            sb.Append(slice.Replace("\r", "␍").Replace("\n", "⏎").Replace("\t", "→"));
             if (end < s.Length) sb.Append("…");
             sb.AppendLine();
         }

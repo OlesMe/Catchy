@@ -117,6 +117,10 @@ public static ValueAssertions<Order> IsPersisted(this ValueAssertions<Order> a, 
 }
 ```
 
+The message factory (`failBody`) runs in the invariant culture, so numbers and dates interpolated into it read the
+same on every machine. Format values with `ValueFormatter.Format` (or `ExprFormat.Inline` to add the caller's
+expression) to get the same rendering as the built-in checks.
+
 ### Waiting assertions
 
 For a value that changes outside the test (a page, a queue, a file), `Polling.Check` reads it, checks it and reads again
