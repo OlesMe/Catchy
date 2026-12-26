@@ -310,32 +310,34 @@ namespace Catchy.Sdk
         public List<string> GetLinks() => Links;
 
         // True while a polled or retried chain makes an attempt: a failure must reach the loop as an exception, also in
-        // soft mode, where only the last attempt's failure is collected.
+        // soft mode, where only the last attempt's failure is collected. The results of an attempt are held back from
+        // OnAssertion until the attempts end, so the hooks see the chain's outcome once.
         private bool _probing;
         private CheckOperation? _failedAttempt;
+        private List<AssertionInfo>? _attemptResults;
 
         /// <summary>
-        /// Runs the chain once, or polled or retried as <paramref name="options"/> say. In soft mode the attempts are not
-        /// collected: when they run out, the last failure is, once.
+        /// Runs the chain once, or polled or retried as <paramref name="options"/> say. A failed attempt goes to
+        /// <see cref="AssertionSettings.OnInterimError"/>; <see cref="AssertionSettings.OnAssertion"/> sees the results of
+        /// the last attempt only. In soft mode the attempts are not collected: when they run out, the last failure is, once.
         /// </summary>
         [DebuggerHidden, StackTraceHidden]
         internal async Task RunAsync(TaskExecutionOptions options)
         {
             var mode = options.Mode == TaskExecutionMode.Default ? Settings.DefaultFuncMode : options.Mode;
-            if (!IsSoft || mode is not (TaskExecutionMode.Polling or TaskExecutionMode.Retry))
+            if (mode is not (TaskExecutionMode.Polling or TaskExecutionMode.Retry))
             {
-                await ExecutionModes.RunWithMode(() => RunAsync(), options, Settings).ConfigureAwait(false);
+                await RunAsync().ConfigureAwait(false);
                 return;
             }
 
             _probing = true;
-            AssertionException failure;
+            AssertionException? failure = null;
             try
             {
-                await ExecutionModes.RunWithMode(() => RunAsync(), options, Settings).ConfigureAwait(false);
-                return;
+                await ExecutionModes.RunWithMode(AttemptAsync, options, Settings).ConfigureAwait(false);
             }
-            catch (AssertionException ex) when (ShouldCatch(ex))
+            catch (AssertionException ex) when (!IsSoft || ShouldCatch(ex))
             {
                 failure = ex;
             }
@@ -344,8 +346,29 @@ namespace Catchy.Sdk
                 _probing = false;
             }
 
+            foreach (var result in _attemptResults ?? [])
+                await NotifyAsync(result).ConfigureAwait(false);
+            _attemptResults = null;
+
+            if (failure is null) return;
+            if (!IsSoft) throw failure;
             SoftState!.Capture(failure);
             await NotifySoftFailAsync(_failedAttempt!, Links, failure).ConfigureAwait(false);
+        }
+
+        [DebuggerHidden, StackTraceHidden]
+        private async Task AttemptAsync()
+        {
+            _attemptResults = [];
+            try
+            {
+                await RunAsync().ConfigureAwait(false);
+            }
+            catch (AssertionException ex)
+            {
+                await Polling.ReportInterimAsync(ex, this).ConfigureAwait(false);
+                throw;
+            }
         }
 
         [DebuggerHidden, StackTraceHidden]
@@ -507,6 +530,11 @@ namespace Catchy.Sdk
         public async Task NotifyAsync(AssertionInfo info)
         {
             if (_isNoOp || _bypassExecutionWrappersAndHooks) return;
+            if (_probing && _attemptResults is not null)
+            {
+                _attemptResults.Add(info);
+                return;
+            }
             await InvokeHooksAsync("OnAssertion", Settings.OnAssertion, info).ConfigureAwait(false);
         }
 

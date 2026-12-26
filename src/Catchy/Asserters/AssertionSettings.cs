@@ -46,22 +46,24 @@ namespace Catchy
         public static readonly AssertionSettings Global = new();
 
         /// <summary>
-        /// Fires for every assertion result (passed, failed, skipped).
+        /// Fires for every assertion result (passed, failed, skipped), hard and soft, once per check of a chain. A chain
+        /// polled or retried (<c>Within</c>, <c>WithRetry</c>) reports the results of its last attempt only; the failed
+        /// attempts before it go to <see cref="OnInterimError"/>.
         /// Filter by <see cref="AssertionInfo.Status"/> for status-specific handling.
         /// </summary>
         public List<Func<AssertionInfo, ValueTask>> OnAssertion { get; set; } = [];
 
         /// <summary>
-        /// Fires immediately when a soft assertion is captured, before execution continues.
-        /// Primary integration point for screenshots, trace attachments, and report hooks.
+        /// Fires when a soft assertion failure is collected, before execution continues; <see cref="OnAssertion"/> has
+        /// already seen the same failure. For handling that only soft failures need.
         /// </summary>
         public List<Func<AssertionInfo, ValueTask>> OnSoftFailure { get; set; } = [];
 
         /// <summary>
-        /// Fires for interim/intermediate errors during polling or retry loops.
-        /// Receives the exception, pipeline reference, and chain/source info for logging/diagnostics.
-        /// Useful for capturing debug traces, logs, or partial failures without stopping the pipeline.
-        /// Remains optional - by default silently captured for final error reporting.
+        /// Fires for each attempt that did not hold while a chain waits: every failed attempt of <c>Within</c> and
+        /// <c>WithRetry</c> (the last one included, which also goes to <see cref="OnAssertion"/>), and each "not yet"
+        /// exception of an SDK <c>Polling</c> check. Receives the exception and the pipeline. A failing callback does
+        /// not change the outcome.
         /// </summary>
         public List<Func<Exception, AssertionPipeline, ValueTask>> OnInterimError { get; set; } = [];
 
