@@ -718,23 +718,28 @@ if (verify.HasFailures)
 
 ### Async sequences
 
-Collection assertions over the items of an `IAsyncEnumerable<T>` start from a function that returns it:
+Catchy has no entry for `IAsyncEnumerable<T>`. Collection assertions take its items, read first with `ToListAsync`
+(`System.Linq.AsyncEnumerable` in .NET 10, the `System.Linq.Async` package before it):
 
 ```csharp
-await Assert.That(() => repository.StreamOrdersAsync()).HasCountOf(3).And().Contains(expected);
-await Assert.That(repository.StreamOrdersAsync).IsNotEmpty();
+await Assert.That(await repository.StreamOrdersAsync().ToListAsync()).HasCountOf(3).And().Contains(expected);
 ```
 
-The sequence is created and read to its end once, when the chain runs; failures while reading it fail the chain
-(soft mode and hooks included). A sequence that never ends must be bounded first (`Take(n)`). Passed as it is,
-`That(sequence)` would start the object chain over the sequence object, so analyzer CATCHY003 reports it and its
-fix adds the function. The entry is a function rather than a `That(IAsyncEnumerable<T>)` overload because such an
-overload would make `That(x)` ambiguous for every type that is also an `IEnumerable<T>`, such as an EF Core `DbSet<T>`.
+To assert on reading the sequence itself, wrap the read in an async function; it starts the function chain, so
+`Throws`, `CompletesWithin` and `WithRetry` apply, and every attempt reads the sequence again:
 
-A lambda without a result type of its own and with an explicit type argument, such as `That<int>(() => throw ...)`,
-`That<int>(() => null!)` or `That<int>(() => default!)`, fits both this entry and `That<T>(Func<Task<T>>)` and does
-not compile (CS0121). Write it as an async lambda, `That<int>(async () => throw ...)`, which can only be a
-`Func<Task<T>>`.
+```csharp
+await Assert.That(async () => await repository.StreamOrdersAsync().ToListAsync()).Throws<List<Order>, TimeoutException>();
+await Assert.That(async () => await repository.StreamOrdersAsync().ToListAsync()).CompletesWithin(TimeSpan.FromSeconds(2));
+```
+
+Passed as it is, `That(sequence)` starts the object chain over the sequence object. Analyzer CATCHY003 reports it;
+its fix replaces the argument with `await sequence.ToListAsync()` where a `ToListAsync` is available and the code is
+in an async function. A `That(IAsyncEnumerable<T>)` overload would make `That(x)` ambiguous for every type that is
+also an `IEnumerable<T>`, such as an EF Core `DbSet<T>`.
+
+A sequence that never ends must be bounded before it is read (`Take(n)`). Stopping at the first matching item and
+timing single items are not covered.
 
 ### Quantified Assertions
 

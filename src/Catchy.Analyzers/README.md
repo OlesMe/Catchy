@@ -6,7 +6,7 @@ Roslyn analyzers for Catchy. They ship inside the `Catchy` package and are activ
 |----|----------|-------------|
 | CATCHY001 | Warning | Assertion chain not awaited: the chain only builds a pipeline, so without `await` no assertion runs. Has a code fix that adds `await`. |
 | CATCHY002 | Warning | Ambient soft assertion in detached async code (`Task.Run`, `Parallel.ForEach`): use an explicit soft asserter instance there. |
-| CATCHY003 | Warning | An `IAsyncEnumerable<T>` passed to `That(...)` as it is starts the object chain over the sequence object. Has a code fix that passes a function, `That(() => sequence)`, which starts collection assertions over its items. |
+| CATCHY003 | Warning | An `IAsyncEnumerable<T>` passed to `That(...)` as it is starts the object chain over the sequence object. Has a code fix that reads the items first, `That(await sequence.ToListAsync())`, where a `ToListAsync` is available and the code is in an async function. |
 
 ```csharp
 // warning CATCHY001: no assertion runs
