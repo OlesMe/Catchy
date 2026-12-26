@@ -1,4 +1,4 @@
-namespace Catchy.Sdk
+﻿namespace Catchy.Sdk
 {
     public sealed class CheckOperation
     {
@@ -28,7 +28,8 @@ namespace Catchy.Sdk
         public Func<IReadOnlyList<AssertionException>?>? InnerExceptionsFactory { get; }
         public bool IsAsync => PassesAsync is not null;
 
-        public string FailBecause() => FailBody();
+        /// <summary>The failure message, built in the invariant culture (see <see cref="MessageCulture"/>).</summary>
+        public string FailBecause() => MessageCulture.Invariant(FailBody);
 
         private CheckOperation(Func<bool>? passes, Func<Task<bool>>? passesAsync, Func<string> failBody, bool isSkipped,
             object? actualObject, object? expectedObject, Func<(string, object?, string?)[]>? hintsFactory,

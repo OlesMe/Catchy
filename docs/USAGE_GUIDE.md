@@ -766,6 +766,19 @@ var rule = DeepEqualRule.For<Order>()
 await Assert.That<Order>(actualOrder).IsEquivalentTo(expectedOrder).With(rule);
 ```
 
+A failed equivalence lists each difference with its path: members and collection items are followed down to the values
+that differ, and an item a collection lacks or has in excess is named by its index (or listed as missing or extra
+when `IgnoreCollectionOrder` is set):
+
+```text
+  Customer: "Ann" != "Anne"
+  Lines[1].Qty: 2 != 5
+  Lines[3]: missing, expected Line { Sku = "D", Qty = 1 }
+```
+
+Records, anonymous objects and types without their own `ToString` are shown by their members. Failure messages are
+built in the invariant culture, so numbers and dates read the same on every machine.
+
 ## Practical Notes
 
 - Use this guide as the canonical behavior reference for current source.
