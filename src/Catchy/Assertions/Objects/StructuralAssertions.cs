@@ -154,10 +154,10 @@ namespace Catchy
         {
             a.Link("IsNotEquivalentTo", expr);
             a.Op(a => ObjectChecks.IsNotEquivalentTo(
-                actual: a.GetValue(),
+                getActual: a.GetValue,
                 expected: unexpected,
-                opts: a.GetPipeline().Settings.EqualsOptions,
-                localRules: a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
+                getOptions: () => a.GetPipeline().Settings.EqualsOptions ?? new EqualsOptions(),
+                getLocalRules: () => a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
                 expectedExpr: expr,
                 isSkipped: a.IsSkipped()));
             return a;

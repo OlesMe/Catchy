@@ -123,24 +123,7 @@ namespace Catchy.Sdk
                 isSkipped);
         }
 
-        public static CheckOperation IsEquivalentTo<T>(T? actual, object? expected,
-            EqualsOptions? opts, DeepEqualRuleContainer? localRules, string? expectedExpr, bool isSkipped)
-        {
-            var effectiveOpts = opts ?? new EqualsOptions();
-            return CheckOperation.Sync(
-                () => DeepEqualEngine.AreEqualObjects(actual, expected, effectiveOpts, localRules),
-                () =>
-                {
-                    if (actual is null) return "Expected a value, but was null";
-                    if (expected is null) return $"Expected equivalent to null, but was {ValueFormatter.Format(actual)}";
-                    var diffs = DeepEqualEngine.GetDiffs(actual, expected, effectiveOpts, localRules).ToList();
-                    return diffs.Count > 0
-                        ? $"Expected {ValueFormatter.Format(actual)} to be equivalent to {Fmt(expected, expectedExpr)}, but differ:\n{string.Join("\n", diffs)}"
-                        : $"Expected {Fmt(actual)} to be equivalent to {Fmt(expected, expectedExpr)}";
-                },
-                isSkipped);
-        }
-
+        // Options and rules are read when the check runs: a trailing With(...) sets them after the check is built.
         public static CheckOperation IsEquivalentTo<T>(
             Func<T?> getActual,
             object? expected,
@@ -166,15 +149,17 @@ namespace Catchy.Sdk
                 isSkipped);
         }
 
-        public static CheckOperation IsNotEquivalentTo<T>(T? actual, object? expected,
-            EqualsOptions? opts, DeepEqualRuleContainer? localRules, string? expectedExpr, bool isSkipped)
-        {
-            var effectiveOpts = opts ?? new EqualsOptions();
-            return CheckOperation.Sync(
-                () => !DeepEqualEngine.AreEqualObjects(actual, expected, effectiveOpts, localRules),
-                () => $"Expected {Fmt(actual)} not to be equivalent to {Fmt(expected, expectedExpr)}, but it was",
+        public static CheckOperation IsNotEquivalentTo<T>(
+            Func<T?> getActual,
+            object? expected,
+            Func<EqualsOptions> getOptions,
+            Func<DeepEqualRuleContainer?> getLocalRules,
+            string? expectedExpr,
+            bool isSkipped)
+            => CheckOperation.Sync(
+                () => !DeepEqualEngine.AreEqualObjects(getActual(), expected, getOptions(), getLocalRules()),
+                () => $"Expected {Fmt(getActual())} not to be equivalent to {Fmt(expected, expectedExpr)}, but it was",
                 isSkipped);
-        }
 
         public static CheckOperation IsOneOf<T>(T? actual, IReadOnlyList<T> values, bool isSkipped)
             => CheckOperation.Sync(

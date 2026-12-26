@@ -50,8 +50,8 @@ namespace Catchy
             a.Op(a => JsonDocumentChecks.IsEquivalentTo(
                 a.GetValue(),
                 expected,
-                opts ?? a.GetPipeline().Settings.EqualsOptions,
-                localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
+                () => opts ?? a.GetPipeline().Settings.EqualsOptions,
+                () => localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
                 expr,
                 a.IsSkipped()));
             return a;
@@ -67,8 +67,8 @@ namespace Catchy
             a.Op(a => JsonDocumentChecks.IsNotEquivalentTo(
                 a.GetValue(),
                 unexpected,
-                opts ?? a.GetPipeline().Settings.EqualsOptions,
-                localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
+                () => opts ?? a.GetPipeline().Settings.EqualsOptions,
+                () => localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
                 expr,
                 a.IsSkipped()));
             return a;
