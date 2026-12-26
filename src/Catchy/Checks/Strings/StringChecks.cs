@@ -6,26 +6,39 @@ namespace Catchy.Sdk
     {
         static string Fmt(object? v, string? expr = null) => ExprFormat.Inline(v, expr);
 
-        public static CheckOperation EqualTo(string? actual, string? expected,
-            Func<StringComparison> getComparison, bool isSkipped, string? expectedExpr = null)
-            => CheckOperation.Sync(
-                () => string.Equals(actual, expected, getComparison()),
-                () => { var diff = StringDiff.Build(expected, actual); return $"Expected {Fmt(actual)} to equal {Fmt(expected, expectedExpr)} ({getComparison()}){diff}"; },
-                isSkipped, expected: expected);
+        // The comparison and the line-ending mode are read when the check runs, so trailing modifiers apply.
 
         public static CheckOperation EqualTo(string? actual, string? expected,
-            StringComparison comparison, bool isSkipped, string? expectedExpr = null)
+            Func<StringComparison> getComparison, bool isSkipped, string? expectedExpr = null, Func<bool>? ignoreLineEndings = null)
             => CheckOperation.Sync(
-                () => string.Equals(actual, expected, comparison),
-                () => { var diff = StringDiff.Build(expected, actual); return $"Expected {Fmt(actual)} to equal {Fmt(expected, expectedExpr)} ({comparison}){diff}"; },
+                () => string.Equals(Compared(actual, ignoreLineEndings), Compared(expected, ignoreLineEndings), getComparison()),
+                () => EqualToMessage(actual, expected, getComparison(), expectedExpr, ignoreLineEndings?.Invoke() == true),
                 isSkipped, expected: expected);
 
-        public static CheckOperation NotEqualTo(string? actual, string? expected, StringComparison comparison,
-            bool isSkipped, string? expectedExpr = null)
+        public static CheckOperation NotEqualTo(string? actual, string? expected, Func<StringComparison> getComparison,
+            bool isSkipped, string? expectedExpr = null, Func<bool>? ignoreLineEndings = null)
             => CheckOperation.Sync(
-                () => !string.Equals(actual, expected, comparison),
+                () => !string.Equals(Compared(actual, ignoreLineEndings), Compared(expected, ignoreLineEndings), getComparison()),
                 () => $"Expected {Fmt(actual)} not to equal {Fmt(expected, expectedExpr)}",
                 isSkipped, expected: expected);
+
+        /// <summary><paramref name="text"/> with <c>\r\n</c> and <c>\r</c> replaced by <c>\n</c>.</summary>
+        public static string? NormalizeLineEndings(string? text)
+            => text is null || text.IndexOf('\r') < 0 ? text : text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+        private static string? Compared(string? text, Func<bool>? ignoreLineEndings)
+            => ignoreLineEndings?.Invoke() == true ? NormalizeLineEndings(text) : text;
+
+        // With line endings ignored the diff is taken over the normalized texts, so it points at a difference that counts.
+        private static string EqualToMessage(string? actual, string? expected, StringComparison comparison,
+            string? expectedExpr, bool ignoreLineEndings)
+        {
+            var diff = ignoreLineEndings
+                ? StringDiff.Build(NormalizeLineEndings(expected), NormalizeLineEndings(actual))
+                : StringDiff.Build(expected, actual);
+            var mode = ignoreLineEndings ? $"{comparison}, ignoring line endings" : comparison.ToString();
+            return $"Expected {Fmt(actual)} to equal {Fmt(expected, expectedExpr)} ({mode}){diff}";
+        }
 
         public static CheckOperation Contains(string? actual, string substring, StringComparison comparison,
             bool isSkipped, string? substringExpr = null)
@@ -148,34 +161,37 @@ namespace Catchy.Sdk
                 isSkipped);
 
         public static CheckOperation IsOneOf(string? actual, IEnumerable<string> values, Func<StringComparison> getComparison,
-            bool isSkipped)
+            bool isSkipped, Func<bool>? ignoreLineEndings = null)
         {
             var list = values is IReadOnlyList<string> r ? r : [.. values];
             return CheckOperation.Sync(
-                () => actual is not null && list.Any(v => string.Equals(actual, v, getComparison())),
+                () => actual is not null && list.Any(v => string.Equals(Compared(actual, ignoreLineEndings), Compared(v, ignoreLineEndings), getComparison())),
                 () => $"Expected {Fmt(actual)} to be one of [{string.Join(", ", list)}]",
                 isSkipped);
         }
 
-        public static CheckOperation ContainsAll(string? actual, IEnumerable<string> substrings, StringComparison comparison, bool isSkipped)
+        public static CheckOperation ContainsAll(string? actual, IEnumerable<string> substrings, Func<StringComparison> getComparison,
+            bool isSkipped, Func<bool>? ignoreLineEndings = null)
         {
             var list = substrings as IReadOnlyList<string> ?? substrings.ToList();
+            bool Has(string s) => Compared(actual, ignoreLineEndings)!.IndexOf(Compared(s, ignoreLineEndings)!, getComparison()) >= 0;
             return CheckOperation.Sync(
-                () => actual is not null && list.All(s => actual.IndexOf(s, comparison) >= 0),
+                () => actual is not null && list.All(Has),
                 () =>
                 {
                     if (actual is null) return "Expected a string, but was null";
-                    var missing = list.Where(s => actual.IndexOf(s, comparison) < 0).ToList();
+                    var missing = list.Where(s => !Has(s)).ToList();
                     return $"Expected string to contain all of [{string.Join(", ", list.Select(s => $"\"{s}\""))}], missing: [{string.Join(", ", missing.Select(s => $"\"{s}\""))}]";
                 },
                 isSkipped);
         }
 
-        public static CheckOperation ContainsAny(string? actual, IEnumerable<string> substrings, StringComparison comparison, bool isSkipped)
+        public static CheckOperation ContainsAny(string? actual, IEnumerable<string> substrings, Func<StringComparison> getComparison,
+            bool isSkipped, Func<bool>? ignoreLineEndings = null)
         {
             var list = substrings as IReadOnlyList<string> ?? substrings.ToList();
             return CheckOperation.Sync(
-                () => actual is not null && list.Any(s => actual.IndexOf(s, comparison) >= 0),
+                () => actual is not null && list.Any(s => Compared(actual, ignoreLineEndings)!.IndexOf(Compared(s, ignoreLineEndings)!, getComparison()) >= 0),
                 () => actual is null
                     ? "Expected a string, but was null"
                     : $"Expected string to contain at least one of [{string.Join(", ", list.Select(s => $"\"{s}\""))}]",
@@ -251,9 +267,9 @@ namespace Catchy.Sdk
                 },
                 isSkipped);
 
-        public static CheckOperation ContainsLine(string? actual, string line, StringComparison comparison, bool isSkipped, string? lineExpr = null)
+        public static CheckOperation ContainsLine(string? actual, string line, Func<StringComparison> getComparison, bool isSkipped, string? lineExpr = null)
             => CheckOperation.Sync(
-                () => actual?.Split('\n').Any(l => string.Equals(l.TrimEnd('\r'), line.TrimEnd('\r'), comparison)) == true,
+                () => actual?.Split('\n').Any(l => string.Equals(l.TrimEnd('\r'), line.TrimEnd('\r'), getComparison())) == true,
                 () => actual is null ? "Expected a string, but was null" : $"Expected string to contain line {Fmt(line, lineExpr)}",
                 isSkipped);
 

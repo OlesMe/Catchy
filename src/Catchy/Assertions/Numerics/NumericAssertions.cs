@@ -216,6 +216,21 @@ namespace Catchy
             [CallerArgumentExpression(nameof(expected))] string? exprE = null,
             [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
         { a.Link("IsApproximately", exprE, exprT); a.Op(a => CheckOperation.Sync(() => Math.Abs(a.GetValue() - expected) <= tolerance, () => $"Expected {ExprFormat.Inline(a.GetValue())} to be approximately {ExprFormat.Inline(expected, exprE)} within {ExprFormat.Inline(tolerance, exprT)}, but difference was {Math.Abs(a.GetValue() - expected)}", a.IsSkipped())); return a; }
+
+        // The (double) casts become (float) / (decimal) in the generated overloads; Convert.ToDouble keeps the message in double.
+        /// <summary>Asserts that the value differs from <paramref name="expected"/> by at most the relative <paramref name="tolerance"/>.</summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<double> IsCloseTo(this ValueAssertions<double> a, double expected, Tolerance tolerance,
+            [CallerArgumentExpression(nameof(expected))] string? exprE = null,
+            [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
+        { a.Link("IsCloseTo", exprE, exprT); a.Op(a => CheckOperation.Sync(() => Math.Abs(a.GetValue() - expected) <= (double)tolerance.Fraction * Math.Abs(expected), () => $"Expected {ExprFormat.Inline(a.GetValue())} to be within {tolerance} of {ExprFormat.Inline(expected, exprE)}, but difference was {Tolerance.DescribeDifference(Convert.ToDouble(Math.Abs(a.GetValue() - expected)), Convert.ToDouble(expected))}", a.IsSkipped())); return a; }
+
+        /// <summary>Asserts that the value is approximately <paramref name="expected"/> within the relative <paramref name="tolerance"/>.</summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<double> IsApproximately(this ValueAssertions<double> a, double expected, Tolerance tolerance,
+            [CallerArgumentExpression(nameof(expected))] string? exprE = null,
+            [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
+        { a.Link("IsApproximately", exprE, exprT); a.Op(a => CheckOperation.Sync(() => Math.Abs(a.GetValue() - expected) <= (double)tolerance.Fraction * Math.Abs(expected), () => $"Expected {ExprFormat.Inline(a.GetValue())} to be approximately {ExprFormat.Inline(expected, exprE)} within {tolerance}, but difference was {Tolerance.DescribeDifference(Convert.ToDouble(Math.Abs(a.GetValue() - expected)), Convert.ToDouble(expected))}", a.IsSkipped())); return a; }
     }
 
     [GenerateTypedOverloads(typeof(float), typeof(decimal))]
@@ -234,6 +249,20 @@ namespace Catchy
             [CallerArgumentExpression(nameof(expected))] string? exprE = null,
             [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
         { a.Link("IsApproximately", exprE, exprT); a.Op(a => CheckOperation.Sync(() => a.GetValue() is { } v && Math.Abs(v - expected) <= tolerance, () => { var nv = a.GetValue(); return !nv.HasValue ? "Expected a value, but was null" : $"Expected {ExprFormat.Inline(nv.Value)} to be approximately {ExprFormat.Inline(expected, exprE)} within {ExprFormat.Inline(tolerance, exprT)}, but difference was {Math.Abs(nv.Value - expected)}"; }, a.IsSkipped())); return a; }
+
+        /// <summary>Asserts that the nullable value is present and differs from <paramref name="expected"/> by at most the relative <paramref name="tolerance"/>.</summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<double?> IsCloseTo(this ValueAssertions<double?> a, double expected, Tolerance tolerance,
+            [CallerArgumentExpression(nameof(expected))] string? exprE = null,
+            [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
+        { a.Link("IsCloseTo", exprE, exprT); a.Op(a => CheckOperation.Sync(() => a.GetValue() is { } v && Math.Abs(v - expected) <= (double)tolerance.Fraction * Math.Abs(expected), () => { var nv = a.GetValue(); return !nv.HasValue ? "Expected a value, but was null" : $"Expected {ExprFormat.Inline(nv.Value)} to be within {tolerance} of {ExprFormat.Inline(expected, exprE)}, but difference was {Tolerance.DescribeDifference(Convert.ToDouble(Math.Abs(nv.Value - expected)), Convert.ToDouble(expected))}"; }, a.IsSkipped())); return a; }
+
+        /// <summary>Asserts that the nullable value is present and approximately <paramref name="expected"/> within the relative <paramref name="tolerance"/>.</summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<double?> IsApproximately(this ValueAssertions<double?> a, double expected, Tolerance tolerance,
+            [CallerArgumentExpression(nameof(expected))] string? exprE = null,
+            [CallerArgumentExpression(nameof(tolerance))] string? exprT = null)
+        { a.Link("IsApproximately", exprE, exprT); a.Op(a => CheckOperation.Sync(() => a.GetValue() is { } v && Math.Abs(v - expected) <= (double)tolerance.Fraction * Math.Abs(expected), () => { var nv = a.GetValue(); return !nv.HasValue ? "Expected a value, but was null" : $"Expected {ExprFormat.Inline(nv.Value)} to be approximately {ExprFormat.Inline(expected, exprE)} within {tolerance}, but difference was {Tolerance.DescribeDifference(Convert.ToDouble(Math.Abs(nv.Value - expected)), Convert.ToDouble(expected))}"; }, a.IsSkipped())); return a; }
     }
 
     // ── Non-templatable integer types ─────────────────────────────────────────

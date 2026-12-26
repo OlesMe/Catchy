@@ -182,7 +182,8 @@ namespace Catchy
                         expectedString,
                         () => a.GetPipeline().Settings.DefaultStringComparison,
                         a.IsSkipped(),
-                        expr);
+                        expr,
+                        () => a.GetPipeline().Settings.IgnoreLineEndings);
                 });
                 return this;
             }
@@ -209,9 +210,10 @@ namespace Catchy
                     return StringChecks.NotEqualTo(
                         actualString,
                         unexpectedString,
-                        a.GetPipeline().Settings.DefaultStringComparison,
+                        () => a.GetPipeline().Settings.DefaultStringComparison,
                         a.IsSkipped(),
-                        expr);
+                        expr,
+                        () => a.GetPipeline().Settings.IgnoreLineEndings);
                 });
                 return this;
             }

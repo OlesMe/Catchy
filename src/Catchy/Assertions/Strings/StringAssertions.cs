@@ -36,7 +36,7 @@ namespace Catchy
             [CallerArgumentExpression(nameof(expected))] string? expr = null)
         {
             a.Link("Is", expr);
-            a.Op(a => StringChecks.EqualTo(a.GetValue(), expected, a.GetEffectiveComparison, a.IsSkipped(), expr));
+            a.Op(a => StringChecks.EqualTo(a.GetValue(), expected, a.GetEffectiveComparison, a.IsSkipped(), expr, a.IgnoresLineEndings));
             return a;
         }
         /// <summary>Asserts that the string is empty (equal to <c>""</c>).</summary>
@@ -98,7 +98,7 @@ namespace Catchy
         {
             a.Link("IsNot", expr);
             a.Op(a => CheckOperation.Sync(
-                () => !string.Equals(a.GetValue(), unexpected, a.GetEffectiveComparison()),
+                () => !string.Equals(a.GetComparedText(a.GetValue()), a.GetComparedText(unexpected), a.GetEffectiveComparison()),
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} not to equal {ExprFormat.Inline(unexpected, expr)}",
                 a.IsSkipped()));
             return a;
@@ -110,7 +110,7 @@ namespace Catchy
         {
             a.Link("Contains", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue()?.IndexOf(substring, a.GetEffectiveComparison()) >= 0,
+                () => a.GetComparedText(a.GetValue())?.IndexOf(a.GetComparedText(substring)!, a.GetEffectiveComparison()) >= 0,
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} to contain {ExprFormat.Inline(substring, expr)}",
                 a.IsSkipped()));
             return a;
@@ -122,7 +122,7 @@ namespace Catchy
         {
             a.Link("DoesNotContain", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue() is null || a.GetValue()!.IndexOf(substring, a.GetEffectiveComparison()) < 0,
+                () => a.GetValue() is null || a.GetComparedText(a.GetValue())!.IndexOf(a.GetComparedText(substring)!, a.GetEffectiveComparison()) < 0,
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} not to contain {ExprFormat.Inline(substring, expr)}",
                 a.IsSkipped()));
             return a;
@@ -134,7 +134,7 @@ namespace Catchy
         {
             a.Link("StartsWith", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue()?.StartsWith(prefix, a.GetEffectiveComparison()) == true,
+                () => a.GetComparedText(a.GetValue())?.StartsWith(a.GetComparedText(prefix)!, a.GetEffectiveComparison()) == true,
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} to start with {ExprFormat.Inline(prefix, expr)}",
                 a.IsSkipped()));
             return a;
@@ -146,7 +146,7 @@ namespace Catchy
         {
             a.Link("DoesNotStartWith", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue() is null || !a.GetValue()!.StartsWith(prefix, a.GetEffectiveComparison()),
+                () => a.GetValue() is null || !a.GetComparedText(a.GetValue())!.StartsWith(a.GetComparedText(prefix)!, a.GetEffectiveComparison()),
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} not to start with {ExprFormat.Inline(prefix, expr)}",
                 a.IsSkipped()));
             return a;
@@ -158,7 +158,7 @@ namespace Catchy
         {
             a.Link("EndsWith", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue()?.EndsWith(suffix, a.GetEffectiveComparison()) == true,
+                () => a.GetComparedText(a.GetValue())?.EndsWith(a.GetComparedText(suffix)!, a.GetEffectiveComparison()) == true,
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} to end with {ExprFormat.Inline(suffix, expr)}",
                 a.IsSkipped()));
             return a;
@@ -170,7 +170,7 @@ namespace Catchy
         {
             a.Link("DoesNotEndWith", expr);
             a.Op(a => CheckOperation.Sync(
-                () => a.GetValue() is null || !a.GetValue()!.EndsWith(suffix, a.GetEffectiveComparison()),
+                () => a.GetValue() is null || !a.GetComparedText(a.GetValue())!.EndsWith(a.GetComparedText(suffix)!, a.GetEffectiveComparison()),
                 () => $"Expected {ExprFormat.Inline(a.GetValue())} not to end with {ExprFormat.Inline(suffix, expr)}",
                 a.IsSkipped()));
             return a;
@@ -312,7 +312,7 @@ namespace Catchy
             [CallerArgumentExpression(nameof(values))] string? valuesExpr = null)
         {
             a.Link("IsOneOf", valuesExpr);
-            a.Op(a => StringChecks.IsOneOf(a.GetValue(), values, a.GetEffectiveComparison, a.IsSkipped()));
+            a.Op(a => StringChecks.IsOneOf(a.GetValue(), values, a.GetEffectiveComparison, a.IsSkipped(), a.IgnoresLineEndings));
             return a;
         }
         /// <summary>Asserts that the string has at least <paramref name="minLength"/> characters.</summary>
@@ -347,7 +347,7 @@ namespace Catchy
             [CallerArgumentExpression(nameof(substrings))] string? expr = null)
         {
             a.Link("ContainsAll", expr);
-            a.Op(a => StringChecks.ContainsAll(a.GetValue(), substrings, a.GetEffectiveComparison(), a.IsSkipped()));
+            a.Op(a => StringChecks.ContainsAll(a.GetValue(), substrings, a.GetEffectiveComparison, a.IsSkipped(), a.IgnoresLineEndings));
             return a;
         }
 
@@ -358,7 +358,7 @@ namespace Catchy
             [CallerArgumentExpression(nameof(substrings))] string? expr = null)
         {
             a.Link("ContainsAny", expr);
-            a.Op(a => StringChecks.ContainsAny(a.GetValue(), substrings, a.GetEffectiveComparison(), a.IsSkipped()));
+            a.Op(a => StringChecks.ContainsAny(a.GetValue(), substrings, a.GetEffectiveComparison, a.IsSkipped(), a.IgnoresLineEndings));
             return a;
         }
         /// <summary>Asserts that the string contains only alphabetic characters.</summary>
@@ -433,8 +433,7 @@ namespace Catchy
             [CallerArgumentExpression(nameof(line))] string? expr = null)
         {
             a.Link("ContainsLine", expr);
-            var cmp = comparison ?? a.GetEffectiveComparison();
-            a.Op(a => StringChecks.ContainsLine(a.GetValue(), line, cmp, a.IsSkipped(), expr));
+            a.Op(a => StringChecks.ContainsLine(a.GetValue(), line, () => comparison ?? a.GetEffectiveComparison(), a.IsSkipped(), expr));
             return a;
         }
         /// <summary>Asserts that the string is valid JSON.</summary>
@@ -470,6 +469,17 @@ namespace Catchy
         {
             public static StringComparison GetEffectiveComparison(this IAssertions a)
                 => a.GetPipeline().Settings.DefaultStringComparison;
+
+            /// <summary>True when the chain treats <c>\r\n</c>, <c>\r</c> and <c>\n</c> as the same line ending.</summary>
+            public static bool IgnoresLineEndings(this IAssertions a)
+                => a.GetPipeline().Settings.IgnoreLineEndings;
+
+            /// <summary>
+            /// <paramref name="text"/> as the chain's string comparisons see it: with every line ending as <c>\n</c> when
+            /// the chain ignores line endings, unchanged otherwise. Read it when the check runs, not when it is built.
+            /// </summary>
+            public static string? GetComparedText(this IAssertions a, string? text)
+                => a.IgnoresLineEndings() ? StringChecks.NormalizeLineEndings(text) : text;
         }
     }
 }
