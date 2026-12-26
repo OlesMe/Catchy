@@ -21,6 +21,20 @@ namespace Catchy.Sdk
         private const int MaxDiffs = 20;
 
         /// <summary>
+        /// The line a failed equivalence adds to say how the values were compared: the options that differ from the
+        /// defaults and the types with a rule of the chain or the asserter. Empty when everything is the default.
+        /// </summary>
+        public static string DescribeComparison(EqualsOptions opts, DeepEqualRuleContainer? localRules)
+        {
+            var options = opts.Describe();
+            var rules = localRules?.Describe() ?? [];
+            var parts = new List<string>();
+            if (options.Length > 0) parts.Add(options);
+            if (rules.Count > 0) parts.Add($"rules for {string.Join(", ", rules)}");
+            return parts.Count == 0 ? "" : $"\n  compared with: {string.Join("; ", parts)}";
+        }
+
+        /// <summary>
         /// The differences between two values, one line per difference, each with the path to it
         /// (<c>Lines[1].Qty: 2 != 5</c>). Members and collection items are followed down to the values that differ;
         /// values compared by a rule, strings, numbers and other BCL values are reported whole.
@@ -45,6 +59,18 @@ namespace Catchy.Sdk
             DeepEqualRuleContainer? localRules, List<string> diffs, HashSet<(int, int)> visited, int depth)
         {
             if (diffs.Count > MaxDiffs || AreEqualObjects(a, b, opts, localRules)) return;
+
+            // A rule's own differences say what it compared, aliases included; a rule given as a function reports none.
+            if (a is not null && b is not null
+                && (localRules?.Find(a, b) ?? DeepEqualRuleRegistry.Find(a, b)) is { Differences: { } ruleDiffs })
+            {
+                var lines = ruleDiffs(a, b).ToList();
+                if (lines.Count == 0)
+                    diffs.Add($"  {Name(path)}: {ValueFormatter.Format(a)} != {ValueFormatter.Format(b)}");
+                foreach (var line in lines)
+                    diffs.Add(path.Length == 0 ? line : $"  {path}.{line.TrimStart()}");
+                return;
+            }
 
             if (a is null || b is null || depth > 20 || IsWhole(a, b, localRules, depth))
             {
@@ -75,7 +101,7 @@ namespace Catchy.Sdk
                 PropertyInfo? propB = null;
                 if (crossType)
                 {
-                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name);
+                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, opts.IgnoreMemberNameCase);
                     if (propB is null)
                     {
                         if (!opts.IgnoreExtraProperties)
@@ -92,10 +118,11 @@ namespace Catchy.Sdk
 
             if (!crossType || opts.IgnoreExtraProperties) return;
 
-            var propNamesA = new HashSet<string>(propsA.Select(p => p.Name), StringComparer.Ordinal);
+            var propNamesA = new HashSet<string>(propsA.Select(p => p.Name),
+                opts.IgnoreMemberNameCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
             foreach (var propB2 in ReflectionMappingCache.GetReadableProperties(typeB))
             {
-                if (!propNamesA.Contains(propB2.Name))
+                if (!propNamesA.Contains(propB2.Name) && !opts.ShouldExclude(propB2.Name))
                     diffs.Add($"  {(path.Length == 0 ? propB2.Name : $"{path}.{propB2.Name}")}: missing on actual, present on expected");
             }
         }
@@ -161,6 +188,47 @@ namespace Catchy.Sdk
             return AreEqual(a, b, opts, visited, 0, instanceRules: null, skipRegistry: true);
         }
 
+        // A rule that compares members by name: the members of a against the same-named members of b, at the top level
+        // only (below it the values compare as usual, rules included), leaving out the names a rule handles itself.
+
+        [RequiresUnreferencedCode(ReflectionWarning)]
+        internal static bool AreMembersEqual(object? a, object? b, ISet<string> skipSource, ISet<string> skipTarget)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a is null || b is null) return false;
+            var opts = new EqualsOptions();
+            var visited = new HashSet<(int, int)>();
+            var typeB = b.GetType();
+            foreach (var propA in ReflectionMappingCache.GetReadableProperties(a.GetType()))
+            {
+                if (skipSource.Contains(propA.Name)) continue;
+                var propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, ignoreCase: false);
+                if (propB is null || skipTarget.Contains(propB.Name)) return false;
+                if (!AreEqual(propA.GetValue(a), propB.GetValue(b), opts, visited, 1)) return false;
+            }
+            return true;
+        }
+
+        [RequiresUnreferencedCode(ReflectionWarning)]
+        internal static IEnumerable<string> MemberDiffs(object? a, object? b, ISet<string> skipSource, ISet<string> skipTarget)
+        {
+            if (a is null || b is null) return ReferenceEquals(a, b) ? [] : [$"  {ValueFormatter.Format(a)} != {ValueFormatter.Format(b)}"];
+            var opts = new EqualsOptions();
+            var diffs = new List<string>();
+            var visited = new HashSet<(int, int)>();
+            var typeB = b.GetType();
+            foreach (var propA in ReflectionMappingCache.GetReadableProperties(a.GetType()))
+            {
+                if (skipSource.Contains(propA.Name)) continue;
+                var propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, ignoreCase: false);
+                if (propB is null || skipTarget.Contains(propB.Name))
+                    diffs.Add($"  {propA.Name}: present on actual, missing on expected");
+                else
+                    Diff(propA.Name, propA.GetValue(a), propB.GetValue(b), opts, null, diffs, visited, 1);
+            }
+            return diffs;
+        }
+
         [RequiresUnreferencedCode(ReflectionWarning)]
         internal static bool AreEqual(object? a, object? b, EqualsOptions opts,
             HashSet<(int, int)> visited, int depth, DeepEqualRuleContainer? instanceRules = null,
@@ -211,7 +279,7 @@ namespace Catchy.Sdk
                 PropertyInfo? propB = null;
                 if (crossType)
                 {
-                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name);
+                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, opts.IgnoreMemberNameCase);
                     if (propB is null)
                     {
                         if (opts.IgnoreExtraProperties) continue;
@@ -279,9 +347,10 @@ namespace Catchy.Sdk
             }
         }
 
+        /// <summary>The readable property <paramref name="name"/>; ignoring case, an exact match still comes first.</summary>
         public static PropertyInfo? TryGetProperty(
-            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] 
-            Type type, string name)
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
+            Type type, string name, bool ignoreCase)
         {
             lock (_lock)
             {
@@ -291,8 +360,8 @@ namespace Catchy.Sdk
                         .ToDictionary(p => p.Name, StringComparer.Ordinal);
                     _dictCache[type] = dict;
                 }
-                dict.TryGetValue(name, out var prop);
-                return prop;
+                if (dict.TryGetValue(name, out var prop) || !ignoreCase) return prop;
+                return Array.Find(GetReadableProperties(type), p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
             }
         }
     }

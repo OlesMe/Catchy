@@ -489,16 +489,22 @@ namespace Catchy
             return a;
         }
 
-        /// <summary>Asserts that the collection contains an element deep-equal to <paramref name="item"/>.</summary>
+        /// <summary>
+        /// Asserts that the collection contains an element equivalent to <paramref name="item"/>, compared as
+        /// <c>IsEquivalentTo</c> compares: with the chain's trailing <c>With(...)</c> options and rules.
+        /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<T>?> ContainsEquivalentOf<T>(this ValueAssertions<IEnumerable<T>?> a, T item,
-            Action<EqualsOptions>? configure = null,
             [CallerArgumentExpression(nameof(item))] string? expr = null)
         {
-            var opts = new EqualsOptions();
-            configure?.Invoke(opts);
             a.Link("ContainsEquivalentOf", expr);
-            a.Op(a => CollectionChecks.ContainsEquivalentOf(a.GetValue(), item, opts, expr, a.IsSkipped()));
+            a.Op(a => CollectionChecks.ContainsEquivalentOf(
+                a.GetValue(),
+                item,
+                () => a.GetPipeline().Settings.EqualsOptions ?? new EqualsOptions(),
+                () => a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
+                expr,
+                a.IsSkipped()));
             return a;
         }
 
@@ -546,11 +552,39 @@ namespace Catchy
             [CallerArgumentExpression(nameof(keySelector))] string? expr = null)
         { a.Link("IsOrderedDescendingBy", expr); a.Op(a => CollectionChecks.IsOrderedDescendingBy(a.GetValue(), keySelector, a.IsSkipped())); return a; }
 
-        /// <summary>Asserts that each element satisfies the corresponding inspector in order.</summary>
+        /// <summary>
+        /// Asserts that the collection has one item per inspector and that each item satisfies its inspector, in order.
+        /// An inspector fails by throwing; await Catchy assertions in it with a hard asserter.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<IEnumerable<T>?> SatisfyRespectively<T>(this ValueAssertions<IEnumerable<T>?> a,
+            params Func<T, Task>[] inspectors)
+        { a.Link("SatisfyRespectively"); a.Op(a => CollectionChecks.SatisfyRespectively(a.GetValue(), inspectors, a.IsSkipped())); return a; }
+
+        /// <inheritdoc cref="SatisfyRespectively{T}(ValueAssertions{IEnumerable{T}}, Func{T, Task}[])"/>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<T>?> SatisfyRespectively<T>(this ValueAssertions<IEnumerable<T>?> a,
             params Action<T>[] inspectors)
-        { a.Link("SatisfyRespectively"); a.Op(a => CollectionChecks.SatisfyRespectively(a.GetValue(), inspectors, a.IsSkipped())); return a; }
+            => a.SatisfyRespectively(Run(inspectors));
+
+        /// <summary>
+        /// Asserts that the collection has one item per inspector and that the items can be paired with the inspectors,
+        /// in any order, so that each item satisfies its inspector. Every inspector runs against every item.
+        /// An inspector fails by throwing; await Catchy assertions in it with a hard asserter.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<IEnumerable<T>?> SatisfyInAnyOrder<T>(this ValueAssertions<IEnumerable<T>?> a,
+            params Func<T, Task>[] inspectors)
+        { a.Link("SatisfyInAnyOrder"); a.Op(a => CollectionChecks.SatisfyInAnyOrder(a.GetValue(), inspectors, a.IsSkipped())); return a; }
+
+        /// <inheritdoc cref="SatisfyInAnyOrder{T}(ValueAssertions{IEnumerable{T}}, Func{T, Task}[])"/>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<IEnumerable<T>?> SatisfyInAnyOrder<T>(this ValueAssertions<IEnumerable<T>?> a,
+            params Action<T>[] inspectors)
+            => a.SatisfyInAnyOrder(Run(inspectors));
+
+        private static Func<T, Task>[] Run<T>(Action<T>[] inspectors)
+            => [.. inspectors.Select(inspect => (Func<T, Task>)(x => { inspect(x); return Task.CompletedTask; }))];
     }
 }
 

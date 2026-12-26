@@ -142,9 +142,10 @@ namespace Catchy.Sdk
                     var opts = getOptions();
                     var localRules = getLocalRules();
                     var diffs = DeepEqualEngine.GetDiffs(actual, expected, opts, localRules).ToList();
+                    var how = DeepEqualEngine.DescribeComparison(opts, localRules);
                     return diffs.Count > 0
-                        ? $"Expected {ValueFormatter.Format(actual)} to be equivalent to {Fmt(expected, expectedExpr)}, but differ:\n{string.Join("\n", diffs)}"
-                        : $"Expected {Fmt(actual)} to be equivalent to {Fmt(expected, expectedExpr)}";
+                        ? $"Expected {ValueFormatter.Format(actual)} to be equivalent to {Fmt(expected, expectedExpr)}, but differ:\n{string.Join("\n", diffs)}{how}"
+                        : $"Expected {Fmt(actual)} to be equivalent to {Fmt(expected, expectedExpr)}{how}";
                 },
                 isSkipped);
         }
@@ -158,7 +159,8 @@ namespace Catchy.Sdk
             bool isSkipped)
             => CheckOperation.Sync(
                 () => !DeepEqualEngine.AreEqualObjects(getActual(), expected, getOptions(), getLocalRules()),
-                () => $"Expected {Fmt(getActual())} not to be equivalent to {Fmt(expected, expectedExpr)}, but it was",
+                () => $"Expected {Fmt(getActual())} not to be equivalent to {Fmt(expected, expectedExpr)}, but it was"
+                    + DeepEqualEngine.DescribeComparison(getOptions(), getLocalRules()),
                 isSkipped);
 
         public static CheckOperation IsOneOf<T>(T? actual, IReadOnlyList<T> values, bool isSkipped)

@@ -46,7 +46,6 @@ namespace CatchyCoreTests.Core
                 .With(opts =>
                 {
                     opts.StringComparison = StringComparison.OrdinalIgnoreCase;
-                    opts.IgnoreCase = true;
                 });
         }
 
@@ -100,7 +99,6 @@ namespace CatchyCoreTests.Core
 
             await Check.That(person).IsEquivalentTo(dto)
                 .With((DeepEqualRule<Person, PersonDto> b) => b
-                    .WithAutoMatch()
                     .Exclude(p => p.Name) // exclude Name comparison
                     .Match(p => p.Age, d => d.Age));
         }

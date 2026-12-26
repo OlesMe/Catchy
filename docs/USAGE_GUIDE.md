@@ -749,6 +749,28 @@ await Assert.ThatAnyOf(users).Satisfies(u => u.IsAdmin);
 await Assert.ThatNoneOf(users).Satisfies(u => u.IsDeleted);
 ```
 
+### Inspecting items
+
+```csharp
+await Assert.That(orders).ContainsEquivalentOf(expected)
+    .With((EqualsOptions o) => o.ExcludedProperties.Add("Id"));
+
+await Assert.That(orders).SatisfyRespectively(
+    async o => await Assert.That(o.Status).Is(Status.Paid),
+    async o => await Assert.That(o.Lines).HasCountOf(2));
+
+await Assert.That(orders).SatisfyInAnyOrder(
+    async o => await Assert.That(o.Customer).Is("Ann"),
+    async o => await Assert.That(o.Customer).Is("Bob"));
+```
+
+`ContainsEquivalentOf` compares as `IsEquivalentTo` does, with the chain's options and rules; its failure shows the item
+with the fewest differences. `SatisfyRespectively` wants one item per inspector, each satisfying its own, in order.
+`SatisfyInAnyOrder` pairs items with inspectors in whatever order works; it runs every inspector against every item.
+An inspector fails by throwing, so a test framework's own assertions work there too. Await Catchy assertions in it with
+a hard asserter: a soft one collects the failure instead of throwing. An inspector written as `x => Assert.That(x).Is(1)`
+drops the chain without running it; CATCHY001 reports it.
+
 ### Chaining with Connectors
 
 ```csharp
@@ -800,6 +822,33 @@ var rule = DeepEqualRule.For<Order>()
 await Assert.That<Order>(actualOrder).IsEquivalentTo(expectedOrder).With(rule);
 ```
 
+A rule from `DeepEqualRule.For<TSource, TTarget>()` compares members of the same name. `Match` pairs members with
+different names, or gives a pair a comparer of its own; the members a `Match` expression reads are compared only there,
+so they are not reported as missing. A rule from `DeepEqualRule.Explicit<TSource, TTarget>()` compares only its
+`Match` pairs.
+
+```csharp
+var byName = DeepEqualRule.For<Person, PersonDto>()
+    .Match(p => p.FullName, d => d.Name)                       // alias; Id, Age and the rest by name
+    .Match(p => p.Email, d => d.Email, StringComparer.OrdinalIgnoreCase);
+
+var only = DeepEqualRule.Explicit<Person, PersonDto>()
+    .Match(p => p.FullName, d => d.Name);                      // nothing else is compared
+```
+
+`.With(rule)` applies a rule to one chain. `rule.Register()` applies it to every chain, and so does a rule registered in
+an asserter's settings (`settings.DeepEqualRules = new DeepEqualRuleContainer()`, then `.Add(rule)`). `.With((EqualsOptions o) => ...)`
+sets the options of one chain:
+
+| Option | Effect |
+|---|---|
+| `ExcludedProperties`, `PropertyFilter` | Members left out by name, at any depth, so in every item of a collection too |
+| `IgnoreCollectionOrder` | Collections compare as multisets |
+| `IgnoreMemberNameCase` | Members of two different types pair up ignoring case (`Id` with `ID`); an exact name comes first |
+| `IgnoreExtraProperties` | A member of the actual value the expected one lacks is not a difference |
+| `StringComparison`, `FloatTolerance` | How strings and `float`/`double` values compare |
+| `IgnoreNullProperties`, `IgnoreCyclicReferences` | Members null on both sides are skipped; a cycle compares as equal |
+
 A failed equivalence lists each difference with its path: members and collection items are followed down to the values
 that differ, and an item a collection lacks or has in excess is named by its index (or listed as missing or extra
 when `IgnoreCollectionOrder` is set):
@@ -808,6 +857,13 @@ when `IgnoreCollectionOrder` is set):
   Customer: "Ann" != "Anne"
   Lines[1].Qty: 2 != 5
   Lines[3]: missing, expected Line { Sku = "D", Qty = 1 }
+```
+
+When the options differ from the defaults, or the chain or the asserter has rules, the message ends with how the values
+were compared:
+
+```text
+  compared with: collections in any order; excluding Id; rules for Person → PersonDto
 ```
 
 Records, anonymous objects and types without their own `ToString` are shown by their members. Failure messages are
