@@ -97,8 +97,8 @@ Check.Settings().OnAssertion.Add(async info =>
 await context.Tracing.StopAsync(new() { Path = "trace.zip" });
 ```
 
-`OnAssertion` fires per-assertion at accumulation time (before any soft-failure flush), so a
-screenshot hook on `OnSoftFailure` captures the browser state at exactly the right moment.
+`OnAssertion` fires when the check finishes, soft failures included (before any flush), so it sees the browser state
+at the moment of the failure. A chain with `.Within(...)` or `.WithRetry(...)` reports once, from its last attempt.
 
 > **Why not a global hook?** A global `[BeforeEvery(Test)]` has no access to the `IBrowserContext`
 > living in the test class instance — parallel tests would race on a shared reference.
@@ -123,19 +123,22 @@ var assert = Asserter.NewStateful(cfg =>
 await assert.That(page.Locator("h1")).HasText("Dashboard");
 ```
 
-## Observability on failure
+## Screenshot and trace on failure
 
-Wire `OnSoftFailure` to capture a screenshot automatically when a soft assertion fails:
+`PwHooks` has two ready hooks for `OnAssertion`:
 
 ```csharp
-var assert = Asserter.NewStateful(cfg =>
-{
-    cfg.OnSoftFailure = [async info => await page.ScreenshotAsync(
-        new() { Path = $"failure-{info.Links[0]}.png" })];
-});
-
-await assert.Soft.That(page).HasTitle("Dashboard");
+var assert = Asserter.NewStateful(s => s.OnAssertion =
+[
+    PwHooks.ScreenshotOnFailure(page, "screenshots"),   // screenshots/<test method>-<time>.png
+    PwHooks.FailureInTrace(context),                     // "❌ <chain>" in the trace, at the test's line
+]);
 ```
+
+`ScreenshotOnFailure` saves one screenshot per failed chain, hard or soft. `FailureInTrace` adds a group to the trace
+of `context`, titled with the chain and holding the failure, at the line of the test that wrote the chain. Playwright
+cannot attach a file to a trace: the page at that moment is in the trace when tracing records it
+(`Tracing.StartAsync(new() { Screenshots = true, Snapshots = true })`).
 
 > **Pre-1.0 — API will change.**
 > [Full docs](https://github.com/olesme/catchy) · [Usage guide](https://github.com/olesme/catchy/blob/main/docs/USAGE_GUIDE.md)

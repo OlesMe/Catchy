@@ -6,7 +6,7 @@ namespace Catchy
     public static class PuppeteerHooks
     {
         /// <summary>
-        /// A hook for <see cref="AssertionSettings.OnAssertion"/> and <see cref="AssertionSettings.OnSoftFailure"/> that saves
+        /// A hook for <see cref="AssertionSettings.OnAssertion"/>, which sees every failure once, soft ones included, that saves
         /// a screenshot of <paramref name="page"/> into <paramref name="directory"/> when an assertion fails, named after
         /// the test method and the time:
         /// <c>Asserter.NewStateful(s =&gt; s.OnAssertion = [PuppeteerHooks.ScreenshotOnFailure(page, "screenshots")])</c>.

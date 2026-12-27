@@ -365,8 +365,10 @@ await assert.Soft.That(userName).Is("admin");
 
 Hook roles:
 
-- `OnAssertion` — runs for assertion outcomes (logging/telemetry/reporting).
-- `OnSoftFailure` — runs when a soft failure is added to collection (screenshots, attachments, traces).
+- `OnAssertion` — runs for assertion outcomes, hard and soft (logging/telemetry/reporting, screenshots). A chain with
+  `.Within(...)` or `.WithRetry(...)` reports the outcome of its last attempt only, once.
+- `OnSoftFailure` — runs when a soft failure is added to collection, after `OnAssertion` saw it.
+- `OnInterimError` — runs for each attempt of a waiting chain that did not hold, with its exception.
 - `OnExecution` — wrapper pipeline around execution (`next`) for cross-cutting behaviors.
 - `OnHookError` — receives exceptions thrown by `OnAssertion` and `OnSoftFailure` hooks.
 

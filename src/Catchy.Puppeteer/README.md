@@ -69,14 +69,11 @@ has no isolated world for such a script. Selectors that enter frames are not sup
 
 ## Screenshot on failure
 
-`PuppeteerHooks.ScreenshotOnFailure` is a hook for the asserter's `OnAssertion` and `OnSoftFailure`:
+`PuppeteerHooks.ScreenshotOnFailure` is a hook for the asserter's `OnAssertion`, which sees every failure once, soft
+ones and those of a chain with `.Within(...)` included:
 
 ```csharp
-var assert = Asserter.NewStateful(s =>
-{
-    s.OnAssertion = [PuppeteerHooks.ScreenshotOnFailure(page, "screenshots")];
-    s.OnSoftFailure = [PuppeteerHooks.ScreenshotOnFailure(page, "screenshots")];
-});
+var assert = Asserter.NewStateful(s => s.OnAssertion = [PuppeteerHooks.ScreenshotOnFailure(page, "screenshots")]);
 ```
 
 > **Pre-1.0 — API will change.**

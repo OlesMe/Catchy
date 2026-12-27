@@ -107,7 +107,7 @@ namespace Catchy.Sdk
             return end < 0 ? message : message.Substring(0, end);
         }
 
-        private static async ValueTask ReportInterimAsync(Exception ex, AssertionPipeline pipeline)
+        internal static async ValueTask ReportInterimAsync(Exception ex, AssertionPipeline pipeline)
         {
             foreach (var callback in pipeline.Settings.OnInterimError)
             {
