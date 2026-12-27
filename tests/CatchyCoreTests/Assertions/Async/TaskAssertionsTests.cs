@@ -1,4 +1,5 @@
 using Catchy;
+using CatchyTestHelpers;
 using static Catchy.StatelessAlias;
 
 namespace CatchyCoreTests.Assertions.Async
@@ -318,6 +319,33 @@ namespace CatchyCoreTests.Assertions.Async
         {
             await Assert.ThrowsAsync<AssertionException>(async () =>
                 await Check.That(() => throw new InvalidOperationException("boom")).DoesNotThrow());
+        }
+
+        [Fact]
+        public async Task Task_Throws_WithFaultedTask_Passes()
+        {
+            await Check.That(Task.FromException(new InvalidOperationException("boom"))).Throws<InvalidOperationException>();
+            await Check.That(Task.FromException(new InvalidOperationException("boom")))
+                .Throws<InvalidOperationException>(e => e.Message == "boom");
+            await Check.That(Task.FromException(new InvalidOperationException("boom"))).Already().Throws<InvalidOperationException>();
+        }
+
+        [Fact]
+        public async Task Task_Throws_WithCompletedTask_Fails()
+        {
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(Task.CompletedTask).Throws<InvalidOperationException>());
+
+            AssertionFailureAsserts.ContainsAll(message, "Expected task to throw InvalidOperationException, but completed");
+        }
+
+        [Fact]
+        public async Task Task_Throws_WithOtherException_Fails()
+        {
+            var message = await TestHelpers.ShouldFailWithMessageAsync(async () =>
+                await Check.That(Task.FromException(new TimeoutException())).Throws<InvalidOperationException>());
+
+            AssertionFailureAsserts.ContainsAll(message, "InvalidOperationException", "TimeoutException");
         }
 
         [Fact]

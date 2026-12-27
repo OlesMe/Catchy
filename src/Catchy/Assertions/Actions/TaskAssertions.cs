@@ -102,6 +102,18 @@ namespace Catchy
             return a;
         }
 
+        /// <summary>Asserts that the task throws an exception of type <typeparamref name="TException"/>, optionally matching <paramref name="predicate"/>.</summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<Task> Throws<TException>(this ValueAssertions<Task> a,
+            Func<TException, bool>? predicate = null,
+            [CallerArgumentExpression(nameof(predicate))] string? expr = null)
+            where TException : Exception
+        {
+            a.Link("Throws", typeof(TException), expr);
+            a.Op(a => TaskChecks.Throws(a.GetTask(), a.GetOpts(), predicate, a.IsSkipped()));
+            return a;
+        }
+
         /// <summary>Asserts that awaiting the task does not throw an exception.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<Task> DoesNotThrow(this ValueAssertions<Task> a)

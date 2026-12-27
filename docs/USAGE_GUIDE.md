@@ -726,6 +726,7 @@ await Assert.That(async () => await service.LoadAsync()).Throws<InvalidOperation
 
 // Tasks
 await Assert.That(async () => await FetchData()).CompletesWithin(TimeSpan.FromSeconds(1));
+await Assert.That(uploadTask).Throws<TimeoutException>();                         // Task<T>: Throws<T, TimeoutException>()
 ```
 
 ### Soft Assertions with Hooks
@@ -994,9 +995,8 @@ What the rewrite does beyond renaming:
 - `.And.` becomes `.And()`. A `because` or `customMessage` argument becomes a trailing `.Because(...)`.
 - Shouldly's string `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case by default, so the rewrite adds
   `.IgnoringCase()`.
-- A synchronous `Action` or `Func<T>` becomes a `Func<Task>`, because Catchy's exception assertions take one. A plain
-  `Task` is passed as `() => task`. Over a `Func<Task<T>>` or a `Task<T>`, `Throw<TException>()` becomes
-  `Throws<T, TException>()`.
+- A synchronous `Action` or `Func<T>` becomes a `Func<Task>`, because Catchy's exception assertions take one. Over a
+  `Func<Task<T>>` or a `Task<T>`, `Throw<TException>()` becomes `Throws<T, TException>()`.
 - The `using` directives of the other library are left in place.
 
 A statement is not reported when any part of it has no one-to-one counterpart: an options lambda
