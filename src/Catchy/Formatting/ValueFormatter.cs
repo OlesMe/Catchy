@@ -38,7 +38,8 @@ namespace Catchy.Sdk
 
             // A record, an anonymous type or a type without its own ToString: its members, each formatted here, instead of
             // the compiler's text (which prints a nested collection as its type name and numbers in the current culture).
-            if (HasNoOwnText(value.GetType())) return FormatMembers(value, depth);
+            if (!IsPlain(value.GetType()) && TypeShapes.Get(value.GetType()) is { PrintsMembers: true } shape)
+                return FormatMembers(value, shape, depth);
 
             var str = value.ToString();
             if (str is null) return $"<{value.GetType().Name}>";
@@ -52,34 +53,20 @@ namespace Catchy.Sdk
 
         private const int MaxMembers = 8;
 
-        private static bool HasNoOwnText(Type type)
-        {
-            if (type.IsPrimitive || type.IsEnum || type.IsPointer) return false;
-            var toString = type.GetMethod(nameof(ToString), Type.EmptyTypes);
-            if (toString is null || toString.DeclaringType == typeof(object) || toString.DeclaringType == typeof(ValueType)) return true;
-            // Records (the compiler marks their ToString as generated) and anonymous types.
-            return toString.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)
-                || IsAnonymous(type);
-        }
+        private static bool IsPlain(Type type) => type.IsPrimitive || type.IsEnum || type.IsPointer;
 
-        private static bool IsAnonymous(Type type)
-            => type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)
-            && type.Name.Contains("AnonymousType");
-
-        private static string FormatMembers(object value, int depth)
+        private static string FormatMembers(object value, TypeShape shape, int depth)
         {
-            var type = value.GetType();
-            var name = IsAnonymous(type) ? "new" : TypeHelper.FriendlyName(type);
+            var name = TypeShapes.IsAnonymous(shape.Type) ? "new" : TypeHelper.FriendlyName(shape.Type);
             if (depth >= 2) return $"{name} {{ … }}";
             var parts = new List<string>();
-            foreach (var property in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            foreach (var member in shape.Members)
             {
-                if (property.GetIndexParameters().Length > 0 || property.GetMethod is null) continue;
                 if (parts.Count == MaxMembers) { parts.Add("…"); break; }
                 string text;
-                try { text = Format(property.GetValue(value), depth + 1); }
-                catch (System.Reflection.TargetInvocationException e) { text = $"<{e.InnerException?.GetType().Name ?? "error"}>"; }
-                parts.Add($"{property.Name} = {text}");
+                try { text = Format(member.Get(value), depth + 1); }
+                catch (Exception e) { text = $"<{e.GetType().Name}>"; } // a message never fails on a throwing getter
+                parts.Add($"{member.Name} = {text}");
             }
             return parts.Count == 0 ? $"<{name}>" : $"{name} {{ {string.Join(", ", parts)} }}";
         }

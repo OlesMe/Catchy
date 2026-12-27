@@ -212,13 +212,13 @@ namespace Catchy
     public static class DeepEqualRule
     {
         /// <summary>A rule for <typeparamref name="T"/> that compares members by name; <c>Match</c> adds comparers of its own.</summary>
-        public static DeepEqualRule<T, T> For<T>() => new(byName: true);
+        public static DeepEqualRule<T, T> For<[ComparedByMembers] T>() => new(byName: true);
 
         /// <summary>
         /// A rule that compares members of the same name; <c>Match</c> pairs members with different names or gives a
         /// member pair a comparer of its own, and <c>Exclude</c> leaves members out.
         /// </summary>
-        public static DeepEqualRule<TSource, TTarget> For<TSource, TTarget>() => new(byName: true);
+        public static DeepEqualRule<TSource, TTarget> For<[ComparedByMembers] TSource, [ComparedByMembers] TTarget>() => new(byName: true);
 
         /// <summary>A rule that compares only its <c>Match</c> pairs, with no reflection over the members.</summary>
         public static DeepEqualRule<TSource, TTarget> Explicit<TSource, TTarget>() => new(byName: false);

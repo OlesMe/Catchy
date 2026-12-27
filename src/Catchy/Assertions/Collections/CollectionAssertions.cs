@@ -269,7 +269,7 @@ namespace Catchy
         /// <summary>Asserts that the collection contains the same elements as <paramref name="expected"/>, in any order (deep-equal comparison).</summary>
         [GenerateArityOverloads(target: nameof(expected))]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> IsEquivalentTo<T>(this ValueAssertions<IEnumerable<T>?> a, IEnumerable<T> expected,
+        public static ValueAssertions<IEnumerable<T>?> IsEquivalentTo<[ComparedByMembers] T>(this ValueAssertions<IEnumerable<T>?> a, IEnumerable<T> expected,
         [CallerArgumentExpression(nameof(expected))] string? expr = null)
         {
             var expList = Materialize(expected)!;
@@ -286,7 +286,7 @@ namespace Catchy
         /// <summary>Asserts that the collection is not deeply equivalent to <paramref name="expected"/>.</summary>
         [GenerateArityOverloads(target: nameof(expected))]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> IsNotEquivalentTo<T>(this ValueAssertions<IEnumerable<T>?> a, IEnumerable<T> expected,
+        public static ValueAssertions<IEnumerable<T>?> IsNotEquivalentTo<[ComparedByMembers] T>(this ValueAssertions<IEnumerable<T>?> a, IEnumerable<T> expected,
         [CallerArgumentExpression(nameof(expected))] string? expr = null)
         {
             var expList = Materialize(expected)!;
@@ -494,7 +494,7 @@ namespace Catchy
         /// <c>IsEquivalentTo</c> compares: with the chain's trailing <c>With(...)</c> options and rules.
         /// </summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static ValueAssertions<IEnumerable<T>?> ContainsEquivalentOf<T>(this ValueAssertions<IEnumerable<T>?> a, T item,
+        public static ValueAssertions<IEnumerable<T>?> ContainsEquivalentOf<[ComparedByMembers] T>(this ValueAssertions<IEnumerable<T>?> a, T item,
             [CallerArgumentExpression(nameof(item))] string? expr = null)
         {
             a.Link("ContainsEquivalentOf", expr);

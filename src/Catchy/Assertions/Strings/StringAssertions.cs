@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Catchy.Sdk;
@@ -455,6 +456,7 @@ namespace Catchy
         }
         /// <summary>Asserts that the string can be deserialized to <typeparamref name="T"/>.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static ValueAssertions<string?> IsJsonSerializable<T>(this ValueAssertions<string?> a)
         {
             a.Link("IsJsonSerializable", typeof(T));

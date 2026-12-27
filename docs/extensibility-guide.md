@@ -399,6 +399,15 @@ Usage (no wiring needed — the rule is auto-registered):
 await Assert.That<object>(entity).IsEquivalentTo(dto);
 ```
 
+An assertion of your own that compares values member by member marks the values it compares with
+`[ComparedByMembers]`, on the parameter or the type parameter, so their types are registered for NativeAOT as for
+`IsEquivalentTo`:
+
+```csharp
+public static ValueAssertions<T> MatchesSnapshot<[ComparedByMembers] T>(this ValueAssertions<T> a,
+    [ComparedByMembers] object expected) => ...
+```
+
 ---
 
 ## 6. External cross-type rules

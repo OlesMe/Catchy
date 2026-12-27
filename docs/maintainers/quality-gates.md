@@ -83,6 +83,12 @@ Manual equivalent:
 
 - `powershell -ExecutionPolicy Bypass -File ./scripts/quality-local.ps1`
 
+NativeAOT, after changes to deep equality, formatting, reflection or the type-shape generator (needs the Visual Studio
+C++ build tools):
+
+- `powershell -ExecutionPolicy Bypass -File ./scripts/aot-smoke.ps1`: publishes `tests/AotSmoke` with NativeAOT, fails
+  on any trimming or AOT warning, runs the native tests.
+
 ## 8. Version-aware quality expectations
 
 - `0.0.x` to `<0.5.0`: cleanup/breaking changes allowed, but docs/tests/CI must stay green.

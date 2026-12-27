@@ -44,6 +44,7 @@
     <Project Path="src/Catchy/Catchy.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AotSmoke/AotSmoke.csproj" />
     <Project Path="tests/CatchyAppiumTests/CatchyAppiumTests.csproj" />
     <Project Path="tests/CatchyBenchmarks/CatchyBenchmarks.csproj" />
     <Project Path="tests/CatchyCecilTests/CatchyCecilTests.csproj" />

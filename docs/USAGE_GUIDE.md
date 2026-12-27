@@ -893,8 +893,42 @@ were compared:
   compared with: collections in any order; excluding Id; rules for Person → PersonDto
 ```
 
+Strings, numbers, enums and the other BCL values (`Guid`, `DateTime`, `Uri`, ...) compare with `Equals`; key-value
+pairs and tuples are followed into their items.
+
 Records, anonymous objects and types without their own `ToString` are shown by their members. Failure messages are
 built in the invariant culture, so numbers and dates read the same on every machine.
+
+## NativeAOT and trimming
+
+`Catchy`, `Catchy.TUnit`, `Catchy.XUnit`, `Catchy.NUnit` and `Catchy.MSTest` are marked AOT-compatible: tests published
+with `PublishAot` (TUnit, xUnit v3) run with no trimming warning from them. The browser, Cecil and Reqnroll packages are
+not, as their dependencies are not.
+
+Deep equality and failure messages read the public members of objects. Those members are registered at compile time
+by a source generator the `Catchy` package carries: it sees the types of the values passed to `That(...)`,
+`IsEquivalentTo`, `IsNotEquivalentTo`, `IsDeepCloneOf`, `ContainsEquivalentOf` and `DeepEqualRule.For`, and follows
+their members, collection items, key-value pairs and tuples, anonymous types included. Under NativeAOT that is the only
+source. A value whose type no call site names, such as a `Circle` in a member typed `Shape`, fails the chain with a
+message naming the type; register it for the assembly:
+
+```csharp
+[assembly: ComparedByMembers(typeof(Circle))]
+```
+
+Private and protected nested types and file-local types cannot be registered. Under JIT a type the generator did not
+see is read by reflection.
+
+Some APIs need reflection the trimmer cannot follow and carry `[RequiresUnreferencedCode]`, so an AOT build warns where
+they are called:
+
+- JSON checks that serialize a .NET value: `HasValue`, `DoesNotHaveValue`, `IsEquivalentTo` on a `JsonDocument`,
+  `IsJsonSerializable<T>`. Under NativeAOT, compare with JSON text (`Is(json)`, `IsJsonEquivalentTo(json)`).
+- Checks that read the members of a `Type` known at run time: `HasProperty`, `HasMethod` and their negations,
+  `AreImmutable`, `AreMutable`, `HaveDependencyOn`, the assembly type selectors (`Types()`, `Classes()`, ...), and the
+  member checks that take a member name as a string (`HasMember("Name")`).
+
+The packages are strong-named, except `Catchy.Reqnroll`, whose plugin SDK dependency is not.
 
 ## Practical Notes
 

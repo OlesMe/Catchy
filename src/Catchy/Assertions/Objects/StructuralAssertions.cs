@@ -30,8 +30,8 @@ namespace Catchy
         /// Starts assertions for an object value, cast to <typeparamref name="T"/>. A non-null value of another type
         /// fails the chain.
         /// </summary>
-        public static StructuralAssertions<T> That<T>(
-            this Asserter a, object? value, __._ _ = default,
+        public static StructuralAssertions<T> That<[ComparedByMembers] T>(
+            this Asserter a, [ComparedByMembers] object? value, __._ _ = default,
             [CallerArgumentExpression(nameof(a))] string? aExpr = null,
             [CallerArgumentExpression(nameof(value))] string? vExpr = null,
             [CallerFilePath] string? file = null,
@@ -57,7 +57,7 @@ namespace Catchy
 
         /// <summary>Starts assertions for an untyped object value.</summary>
         public static StructuralAssertions<object> That(
-            this Asserter a, object? value, __._ _ = default,
+            this Asserter a, [ComparedByMembers] object? value, __._ _ = default,
             [CallerArgumentExpression(nameof(a))] string? aExpr = null,
             [CallerArgumentExpression(nameof(value))] string? vExpr = null,
             [CallerFilePath] string? file = null,
@@ -120,7 +120,7 @@ namespace Catchy
 
         /// <summary>Asserts that the value is structurally equal to <paramref name="unexpected"/> but is a different object instance (deep clone check).</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static StructuralAssertions<T> IsDeepCloneOf<T>(this StructuralAssertions<T> a, T? unexpected,
+        public static StructuralAssertions<T> IsDeepCloneOf<[ComparedByMembers] T>(this StructuralAssertions<T> a, T? unexpected,
             Action<EqualsOptions>? configure = null,
             [CallerArgumentExpression(nameof(unexpected))] string? expr = null)
         {
@@ -133,7 +133,8 @@ namespace Catchy
 
         /// <summary>Asserts that the value is deeply equivalent to <paramref name="unexpected"/> using the current deep-equality rules.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static StructuralAssertions<T> IsEquivalentTo<T>(this StructuralAssertions<T> a, object? unexpected,
+        public static StructuralAssertions<T> IsEquivalentTo<[ComparedByMembers] T>(this StructuralAssertions<T> a,
+            [ComparedByMembers] object? unexpected,
             [CallerArgumentExpression(nameof(unexpected))] string? expr = null)
         {
             a.Link("IsEquivalentTo", expr);
@@ -149,7 +150,8 @@ namespace Catchy
 
         /// <summary>Asserts that the value is not deeply equivalent to <paramref name="unexpected"/> using the current deep-equality rules.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
-        public static StructuralAssertions<T> IsNotEquivalentTo<T>(this StructuralAssertions<T> a, object? unexpected,
+        public static StructuralAssertions<T> IsNotEquivalentTo<[ComparedByMembers] T>(this StructuralAssertions<T> a,
+            [ComparedByMembers] object? unexpected,
             [CallerArgumentExpression(nameof(unexpected))] string? expr = null)
         {
             a.Link("IsNotEquivalentTo", expr);

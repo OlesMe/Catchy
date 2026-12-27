@@ -15,7 +15,9 @@ namespace Catchy
         public TValue Get(TOwner owner) => _getter.Value(owner);
     }
 
-    public sealed class FieldAccessor<TOwner, TValue> : MemberAccessor<TOwner, TValue>
+    public sealed class FieldAccessor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] TOwner,
+        TValue> : MemberAccessor<TOwner, TValue>
     {
         private FieldAccessor(string name) : base(name, () => BuildGetter(name)) { }
 
@@ -33,7 +35,9 @@ namespace Catchy
         }
     }
 
-    public sealed class PropertyAccessor<TOwner, TValue> : MemberAccessor<TOwner, TValue>
+    public sealed class PropertyAccessor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)] TOwner,
+        TValue> : MemberAccessor<TOwner, TValue>
     {
         private PropertyAccessor(string name) : base(name, () => BuildGetter(name)) { }
 
@@ -202,6 +206,7 @@ namespace Catchy
     {
         public static class ReflectionOps
         {
+            [RequiresUnreferencedCode(Trimming.TypeMembers)]
             public static CheckOperation StringOp<T>(
                 StructuralAssertions<T> a, string memberName,
                 Func<object?, bool> check, Func<object?, string> failMsg)

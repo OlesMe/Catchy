@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -118,14 +119,17 @@ namespace Catchy.Sdk
 
         private const string IsExternalInitFqn = "System.Runtime.CompilerServices.IsExternalInit";
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation AllAreImmutable(IReadOnlyList<Type> types, bool isSkipped)
             => Make(types, t => !IsImmutable(t), v =>
                 $"Expected all types to be immutable, but {v.Count} were not:\n{FmtViolations(v)}", isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation AllAreMutable(IReadOnlyList<Type> types, bool isSkipped)
             => Make(types, IsImmutable, v =>
                 $"Expected all types to be mutable, but {v.Count} were not:\n{FmtViolations(v)}", isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         private static bool IsImmutable(Type type)
         {
             var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -266,6 +270,7 @@ namespace Catchy.Sdk
 
         // Reflection-based dependency (no Cecil needed)
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation AllHaveDependencyOn(IReadOnlyList<Type> types, string target, bool isSkipped)
         {
             List<Type>? violations = null;
@@ -275,6 +280,7 @@ namespace Catchy.Sdk
                 isSkipped);
         }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation NoneHaveDependencyOn(IReadOnlyList<Type> types, string target, bool isSkipped)
         {
             List<Type>? violations = null;
@@ -296,6 +302,7 @@ namespace Catchy.Sdk
             BindingFlags.Instance | BindingFlags.Static |
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static bool HasDependencyOn(Type type, string namespaceOrAssembly)
         {
             foreach (var referenced in CollectReferencedTypes(type))
@@ -308,6 +315,7 @@ namespace Catchy.Sdk
             return false;
         }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         private static IEnumerable<Type> CollectReferencedTypes(Type type)
         {
             var seen = new HashSet<Type>();

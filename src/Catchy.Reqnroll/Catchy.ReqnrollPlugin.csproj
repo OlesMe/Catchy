@@ -2,6 +2,9 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+		<!-- Not strong-named: Ohirok.Reqnroll.PluginChains.Sdk is not, and on .NET Framework a signed assembly cannot load
+		     an unsigned one. -->
+		<SignAssembly>false</SignAssembly>
 		<LangVersion>14</LangVersion>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>disable</ImplicitUsings>

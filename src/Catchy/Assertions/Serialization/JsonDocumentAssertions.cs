@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Catchy.Sdk;
@@ -42,35 +43,23 @@ namespace Catchy
 
         /// <summary>Asserts deep JSON equivalence to <paramref name="expected"/>.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static ValueAssertions<JsonDocument?> IsEquivalentTo(this ValueAssertions<JsonDocument?> a, object? expected,
-            EqualsOptions? opts = null, DeepEqualRuleContainer? localRules = null,
             [CallerArgumentExpression(nameof(expected))] string? expr = null)
         {
             a.Link("IsEquivalentTo", expr);
-            a.Op(a => JsonDocumentChecks.IsEquivalentTo(
-                a.GetValue(),
-                expected,
-                () => opts ?? a.GetPipeline().Settings.EqualsOptions,
-                () => localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
-                expr,
-                a.IsSkipped()));
+            a.Op(a => JsonDocumentChecks.IsEquivalentTo(a.GetValue(), expected, expr, a.IsSkipped()));
             return a;
         }
 
         /// <summary>Asserts that JSON is not deeply equivalent to <paramref name="unexpected"/>.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static ValueAssertions<JsonDocument?> IsNotEquivalentTo(this ValueAssertions<JsonDocument?> a, object? unexpected,
-            EqualsOptions? opts = null, DeepEqualRuleContainer? localRules = null,
             [CallerArgumentExpression(nameof(unexpected))] string? expr = null)
         {
             a.Link("IsNotEquivalentTo", expr);
-            a.Op(a => JsonDocumentChecks.IsNotEquivalentTo(
-                a.GetValue(),
-                unexpected,
-                () => opts ?? a.GetPipeline().Settings.EqualsOptions,
-                () => localRules ?? a.GetPipeline().GetEffectiveDeepEqualRuleContainer(),
-                expr,
-                a.IsSkipped()));
+            a.Op(a => JsonDocumentChecks.IsNotEquivalentTo(a.GetValue(), unexpected, expr, a.IsSkipped()));
             return a;
         }
 

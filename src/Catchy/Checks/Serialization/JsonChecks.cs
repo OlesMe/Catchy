@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 
 namespace Catchy.Sdk
 {
@@ -16,6 +17,7 @@ namespace Catchy.Sdk
                 () => $"Expected JSON path '{path}' not to exist, but it does",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static CheckOperation HasValue(JsonElement? element, string path, object? expected, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () =>
@@ -35,6 +37,7 @@ namespace Catchy.Sdk
                     : $"Expected JSON path '{path}' to equal {ExprFormat.Inline(expected, expr)}, but was {element.Value}",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static CheckOperation DoesNotHaveValue(JsonElement? element, string path, object? unexpected, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () =>

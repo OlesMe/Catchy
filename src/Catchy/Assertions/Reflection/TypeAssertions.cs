@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Catchy.Sdk;
@@ -244,24 +245,28 @@ namespace Catchy
         { a.Link("IsNotStatic"); a.Op(a => TypeChecks.IsNotStatic(a.GetValue(), a.IsSkipped())); return a; }
 
         /// <summary>Asserts that the type declares a property named <paramref name="propertyName"/>.</summary>
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<Type?> HasProperty(this ValueAssertions<Type?> a, string propertyName,
             [CallerArgumentExpression(nameof(propertyName))] string? expr = null)
         { a.Link("HasProperty", expr); a.Op(a => TypeChecks.HasProperty(a.GetValue(), propertyName, a.IsSkipped(), expr)); return a; }
 
         /// <summary>Asserts that the type does not declare a property named <paramref name="propertyName"/>.</summary>
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<Type?> DoesNotHaveProperty(this ValueAssertions<Type?> a, string propertyName,
             [CallerArgumentExpression(nameof(propertyName))] string? expr = null)
         { a.Link("DoesNotHaveProperty", expr); a.Op(a => TypeChecks.DoesNotHaveProperty(a.GetValue(), propertyName, a.IsSkipped(), expr)); return a; }
 
         /// <summary>Asserts that the type declares a method named <paramref name="methodName"/>.</summary>
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<Type?> HasMethod(this ValueAssertions<Type?> a, string methodName,
             [CallerArgumentExpression(nameof(methodName))] string? expr = null)
         { a.Link("HasMethod", expr); a.Op(a => TypeChecks.HasMethod(a.GetValue(), methodName, a.IsSkipped(), expr)); return a; }
 
         /// <summary>Asserts that the type does not declare a method named <paramref name="methodName"/>.</summary>
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<Type?> DoesNotHaveMethod(this ValueAssertions<Type?> a, string methodName,
             [CallerArgumentExpression(nameof(methodName))] string? expr = null)

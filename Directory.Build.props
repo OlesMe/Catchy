@@ -25,6 +25,9 @@
 	<EmbedUntrackedSources>true</EmbedUntrackedSources>
 	<Deterministic>true</Deterministic>
 	<DebugType>portable</DebugType>
+	<!-- Strong-named, so signed consumers can reference the packages. The key is the assemblies' identity, not a secret. -->
+	<SignAssembly>true</SignAssembly>
+	<AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)Catchy.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
 
   <PropertyGroup Condition="($([System.String]::Copy('$(MSBuildProjectDirectory)').Contains('\src\')) or $([System.String]::Copy('$(MSBuildProjectDirectory)').Contains('/src/'))) and '$(IsPackable)' != 'false' and '$(GITHUB_ACTIONS)' == 'true'">

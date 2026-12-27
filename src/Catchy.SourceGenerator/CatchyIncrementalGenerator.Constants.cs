@@ -9,5 +9,6 @@ namespace Catchy.SourceGenerator
 
         internal const string AssertEntryAttributeFqn = "Catchy.AssertEntryAttribute";
         internal const string AssertViaAttributeFqn = "Catchy.AssertViaAttribute";
+        internal const string ComparedByMembersAttributeFqn = "Catchy.ComparedByMembersAttribute";
     }
 }
