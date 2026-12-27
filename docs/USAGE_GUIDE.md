@@ -940,6 +940,73 @@ they are called:
 
 The packages are strong-named, except `Catchy.Reqnroll`, whose plugin SDK dependency is not.
 
+## Moving tests from FluentAssertions or Shouldly
+
+Analyzer CATCHY004 (severity Info) marks FluentAssertions, AwesomeAssertions and Shouldly statements that map call for
+call to Catchy. Its code fix rewrites the statement, awaits it, turns a `void` test method into `async Task` and adds
+`using Catchy;` and `using static Catchy.StatelessAlias;` when they are missing. An entry already in scope (`Assert` or
+`Check` from a Catchy `using static`) is kept. To apply it to a whole project from the command line:
+
+```powershell
+dotnet format analyzers --diagnostics CATCHY004 --severity info
+```
+
+```csharp
+// before
+[Fact]
+public void Totals()
+{
+    order.Lines.Should().HaveCount(2).And.Contain(line);
+    order.Total.ShouldBe(42.5, 0.01, "tax included");
+    act.Should().Throw<InvalidOperationException>();
+}
+
+// after
+[Fact]
+public async Task Totals()
+{
+    await Check.That(order.Lines).HasCountOf(2).And().Contains(line);
+    await Check.That(order.Total).IsCloseTo(42.5, 0.01).Because("tax included");
+    await Check.That(() => { act(); return Task.CompletedTask; }).Throws<InvalidOperationException>();
+}
+```
+
+| FluentAssertions / AwesomeAssertions | Shouldly | Catchy |
+|---|---|---|
+| `Be`, `NotBe` | `ShouldBe`, `ShouldNotBe` | `Is`, `IsNot` (`IsSequenceEqualTo` for a sequence with `ShouldBe`) |
+| `BeNull`, `NotBeNull` | `ShouldBeNull`, `ShouldNotBeNull` | `IsNull`, `IsNotNull` |
+| `BeTrue`, `BeFalse` | `ShouldBeTrue`, `ShouldBeFalse` | `IsTrue`, `IsFalse` |
+| `BeEquivalentTo`, `NotBeEquivalentTo` | `ShouldBeEquivalentTo` | `IsEquivalentTo`, `IsNotEquivalentTo` |
+| `BeSameAs`, `NotBeSameAs` | `ShouldBeSameAs`, `ShouldNotBeSameAs` | `IsSameReferenceAs`, `IsNotSameReferenceAs` |
+| `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `BeNullOrWhiteSpace` and their negations | the `Should` forms | `IsEmpty`, `IsNotEmpty`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and their negations |
+| `Contain`, `NotContain` | `ShouldContain`, `ShouldNotContain` | `Contains`, `DoesNotContain` (`ContainsAll` for `Contain(IEnumerable<T>)`) |
+| `StartWith`, `EndWith` and their negations | the `Should` forms | `StartsWith`, `EndsWith`, `DoesNotStartWith`, `DoesNotEndWith` |
+| `HaveLength`, `MatchRegex` | `ShouldMatch` | `HasLength`, `Matches` |
+| `HaveCount`, `ContainSingle()` | `ShouldHaveSingleItem()` | `HasCountOf(n)`, `HasCountOf(1)` |
+| `Equal(IEnumerable<T>)` | | `IsSequenceEqualTo` |
+| `BeInAscendingOrder()`, `BeInDescendingOrder()`, `OnlyHaveUniqueItems()` | `ShouldBeInOrder()`, `ShouldBeUnique()` | `IsInAscendingOrder`, `IsInDescendingOrder`, `HasDistinctItems` |
+| `BeGreaterThan`, `BeLessThan`, `BeGreaterThanOrEqualTo`, `BeLessThanOrEqualTo`, `BePositive`, `BeNegative` | the `Should` forms | `IsGreaterThan`, `IsLessThan`, `IsGreaterThanOrEqualTo`, `IsLessThanOrEqualTo`, `IsPositive`, `IsNegative` |
+| `BeApproximately(expected, precision)` | `ShouldBe(expected, tolerance)` | `IsCloseTo(expected, tolerance)` |
+| `Throw<T>()`, `ThrowAsync<T>()`, `NotThrow()`, `NotThrowAsync()` | `ShouldThrow<T>()`, `Should.Throw<T>(...)`, the async and `Not` forms | `Throws<T>()`, `DoesNotThrow()` |
+
+What the rewrite does beyond renaming:
+
+- `.And.` becomes `.And()`. A `because` or `customMessage` argument becomes a trailing `.Because(...)`.
+- Shouldly's string `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case by default, so the rewrite adds
+  `.IgnoringCase()`.
+- A synchronous `Action` or `Func<T>` becomes a `Func<Task>`, because Catchy's exception assertions take one. A plain
+  `Task` is passed as `() => task`. Over a `Func<Task<T>>` or a `Task<T>`, `Throw<TException>()` becomes
+  `Throws<T, TException>()`.
+- The `using` directives of the other library are left in place.
+
+A statement is not reported when any part of it has no one-to-one counterpart: an options lambda
+(`BeEquivalentTo(x, o => ...)`), `becauseArgs`, a comparer, an `OccurrenceConstraint`, Shouldly's `Case` or `ignoreOrder`
+arguments, a message given as a `Func<string>`, a predicate (`ContainSingle(x => ...)`), `params` values
+(`Equal(1, 2, 3)`), or a continuation such as `.Which`, `.Subject` or `.WithMessage(...)`. Statements in a method that
+cannot become async (a property, a non-test `void` method, a synchronous lambda) are not reported either. When the
+rewritten statement does not compile, for example because Catchy has no such assertion for that type, the fix leaves the
+statement as it was.
+
 ## Practical Notes
 
 - Use this guide as the canonical behavior reference for current source.
