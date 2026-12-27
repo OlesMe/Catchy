@@ -315,19 +315,23 @@ namespace Catchy.Sdk
         private bool _probing;
         private CheckOperation? _failedAttempt;
         private List<AssertionInfo>? _attemptResults;
-        // In a chain that must hold for a while (During): its length, a clock from the first attempt, and the attempts so
-        // far with the time the current one started, for the failure to say how long the chain held.
-        private TimeSpan? _duringLength;
-        private Stopwatch? _duringClock;
+        // The attempts of a polled, retried or held chain: the mode, a clock from the first attempt, the attempts so far
+        // with the time the current one started, and how to build the current attempt's failure again with a first line
+        // that tells how the attempts went. Only the last attempt's failure gets that line, and only the loop knows which
+        // attempt was the last.
+        private TaskExecutionMode _attemptMode;
+        private TimeSpan _attemptLength;
+        private Stopwatch? _attemptClock;
         private int _attempts;
         private TimeSpan _attemptStarted;
+        private Func<string, (AssertionException Exception, AssertionInfo Info)>? _rebuildFailure;
 
         /// <summary>
         /// Runs the chain once, or polled or retried as <paramref name="options"/> say. A failed attempt goes to
         /// <see cref="AssertionSettings.OnInterimError"/>; <see cref="AssertionSettings.OnAssertion"/> sees the results of
         /// the last attempt only. In soft mode the attempts are not collected: when they run out, the last failure is, once.
-        /// A chain run <see cref="TaskExecutionMode.During"/> a time stops at its first failed attempt, and the failure
-        /// starts with how long it held.
+        /// A chain run <see cref="TaskExecutionMode.During"/> a time stops at its first failed attempt. The failure starts
+        /// with how the attempts went: how many, in how long, or how long the chain held.
         /// </summary>
         [DebuggerHidden, StackTraceHidden]
         internal async Task RunAsync(TaskExecutionOptions options)
@@ -341,11 +345,9 @@ namespace Catchy.Sdk
 
             _probing = true;
             _attempts = 0;
-            if (mode == TaskExecutionMode.During)
-            {
-                _duringLength = options.Timeout ?? Settings.DefaultPollingTimeout;
-                _duringClock = Stopwatch.StartNew();
-            }
+            _attemptMode = mode;
+            _attemptLength = options.Timeout ?? Settings.DefaultPollingTimeout;
+            _attemptClock = Stopwatch.StartNew();
             AssertionException? failure = null;
             try
             {
@@ -354,12 +356,22 @@ namespace Catchy.Sdk
             catch (AssertionException ex) when (!IsSoft || ShouldCatch(ex))
             {
                 failure = ex;
+                if (_rebuildFailure is not null)
+                {
+                    var (rebuilt, info) = _rebuildFailure(AttemptsLine());
+                    failure = rebuilt;
+                    if (_attemptResults is { } results)
+                    {
+                        var index = results.FindIndex(r => ReferenceEquals(r.Exception, ex));
+                        if (index >= 0) results[index] = info;
+                    }
+                }
             }
             finally
             {
                 _probing = false;
-                _duringLength = null;
-                _duringClock = null;
+                _attemptClock = null;
+                _rebuildFailure = null;
             }
 
             foreach (var result in _attemptResults ?? [])
@@ -372,18 +384,44 @@ namespace Catchy.Sdk
             await NotifySoftFailAsync(_failedAttempt!, Links, failure).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// Runs this chain once as part of an attempt of another chain (the check of <c>Returns</c>): a failure is thrown to
+        /// that chain, and neither hooks nor soft collection see this one.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden]
+        internal async Task RunAsProbeAsync()
+        {
+            if (TaskExecutionOptionsSlots.TryGet(this, out _))
+                throw new InvalidOperationException("A chain checked on each attempt of another cannot be polled, retried or held "
+                    + "itself: put Within, WithRetry or During on the outer chain.");
+            var probing = _probing;
+            var results = _attemptResults;
+            _probing = true;
+            _attemptResults = [];
+            try
+            {
+                await RunAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _probing = probing;
+                _attemptResults = results;
+            }
+        }
+
         [DebuggerHidden, StackTraceHidden]
         private async Task AttemptAsync()
         {
             _attemptResults = [];
+            _rebuildFailure = null;
             _attempts++;
-            _attemptStarted = _duringClock?.Elapsed ?? default;
+            _attemptStarted = _attemptClock?.Elapsed ?? default;
             try
             {
                 await RunAsync().ConfigureAwait(false);
             }
             // A failure during a held chain ends it: it is the outcome, not an interim error.
-            catch (AssertionException ex) when (_duringLength is null)
+            catch (AssertionException ex) when (_attemptMode != TaskExecutionMode.During)
             {
                 await Polling.ReportInterimAsync(ex, this).ConfigureAwait(false);
                 throw;
@@ -508,47 +546,65 @@ namespace Catchy.Sdk
         [DebuggerHidden, StackTraceHidden]
         public async Task ThrowAsync(CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
         {
-            var body = HeldFor(op.FailBecause());
-            var (chain, message) = FormatFailure(links, body, MessageCulture.Invariant(() => BuildHints(op.HintsFactory?.Invoke())), duration);
+            var failBody = op.FailBecause();
+            var hints = MessageCulture.Invariant(() => BuildHints(op.HintsFactory?.Invoke()));
             var innerExceptions = op.InnerExceptionsFactory?.Invoke();
 
-            AssertionException ex = innerExceptions is { Count: > 0 }
-                ? new AggregateAssertionException(innerExceptions, message)
-                {
-                    Chain = chain,
-                    Body = body,
-                    AssertionSource = Source
-                }
-                : new AssertionException(message)
-                {
-                    Chain = chain,
-                    Body = body,
-                    AssertionSource = Source
-                };
+            AssertionException Build(string firstLine)
+            {
+                var body = firstLine + failBody;
+                var (chain, message) = FormatFailure(links, body, hints, duration);
+                return innerExceptions is { Count: > 0 }
+                    ? new AggregateAssertionException(innerExceptions, message)
+                    {
+                        Chain = chain,
+                        Body = body,
+                        AssertionSource = Source
+                    }
+                    : new AssertionException(message)
+                    {
+                        Chain = chain,
+                        Body = body,
+                        AssertionSource = Source
+                    };
+            }
 
+            var ex = Build("");
+            if (_probing) _rebuildFailure = line => Rebuilt(Build(line), op, links, duration);
             await NotifyAsync(BuildInfo(op, links, AssertionStatus.Failed, ex, duration)).ConfigureAwait(false);
             throw ex;
         }
 
-        // In a chain run During a time, the failure starts with how long the chain held.
-        private string HeldFor(string body)
-            => _duringLength is { } length
-                ? MessageCulture.Invariant(() =>
-                    $"Held for {_attemptStarted.TotalMilliseconds:0} ms of {length.TotalMilliseconds:0} ms, then attempt {_attempts} failed:\n") + body
-                : body;
+        private (AssertionException, AssertionInfo) Rebuilt(AssertionException ex, CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
+            => (ex, BuildInfo(op, links, AssertionStatus.Failed, ex, duration));
+
+        // The first line of the failure of a polled, retried or held chain's last attempt.
+        private string AttemptsLine() => MessageCulture.Invariant(() =>
+        {
+            if (_attemptMode == TaskExecutionMode.During)
+                return $"Held for {_attemptStarted.TotalMilliseconds:0} ms of {_attemptLength.TotalMilliseconds:0} ms, then attempt {_attempts} failed:\n";
+            var elapsed = _attemptClock!.Elapsed.TotalMilliseconds;
+            return _attempts == 1
+                ? $"The only attempt failed, after {elapsed:0} ms:\n"
+                : $"Failed {_attempts} attempts in {elapsed:0} ms, the last one:\n";
+        });
 
         [DebuggerHidden, StackTraceHidden]
         private async Task ThrowWrappedAsync(Exception originalEx, CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
         {
-            var (chain, message) = FormatFailure(links, HeldFor($"{originalEx.GetType().Name}: {originalEx.Message}"), null, duration);
-
-            var ex = new AssertionException(message, originalEx)
+            AssertionException Build(string firstLine)
             {
-                Chain = chain,
-                Body = originalEx.Message,
-                AssertionSource = Source
-            };
+                var (chain, message) = FormatFailure(links, firstLine + $"{originalEx.GetType().Name}: {originalEx.Message}", null, duration);
+                return new AssertionException(message, originalEx)
+                {
+                    Chain = chain,
+                    Body = originalEx.Message,
+                    AssertionSource = Source
+                };
+            }
 
+            var ex = Build("");
+            if (_probing) _rebuildFailure = line => Rebuilt(Build(line), op, links, duration);
             await NotifyAsync(BuildInfo(op, links, AssertionStatus.Failed, ex, duration)).ConfigureAwait(false);
             throw ex;
         }

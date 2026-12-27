@@ -15,6 +15,11 @@ namespace Catchy.Sdk
     internal sealed class ConditionEvaluator
     {
         private readonly List<(Expression Node, object? Value)> _values = [];
+        private readonly IReadOnlyDictionary<ParameterExpression, object?> _parameters;
+
+        /// <summary>An evaluator; <paramref name="parameters"/> are the values of the condition's lambda parameters.</summary>
+        public ConditionEvaluator(IReadOnlyDictionary<ParameterExpression, object?>? parameters = null)
+            => _parameters = parameters ?? new Dictionary<ParameterExpression, object?>();
 
         /// <summary>The nodes evaluated, in the order their evaluation ended, with their values.</summary>
         public IReadOnlyList<(Expression Node, object? Value)> Values => _values;
@@ -44,7 +49,10 @@ namespace Catchy.Sdk
             MemberExpression member => Member(member),
             MethodCallExpression call => Call(call),
             InvocationExpression invocation => Unwrap(() => ((Delegate)Required(invocation.Expression)).DynamicInvoke(Arguments(invocation.Arguments))),
-            LambdaExpression lambda => lambda.Compile(),
+            ParameterExpression parameter => _parameters.TryGetValue(parameter, out var bound)
+                ? bound
+                : throw new NotSupportedException($"A condition cannot use the parameter {parameter.Name} of a lambda it does not bind."),
+            LambdaExpression lambda => Bind(lambda).Compile(),
             ConditionalExpression conditional => (bool)Evaluate(conditional.Test)! ? Evaluate(conditional.IfTrue) : Evaluate(conditional.IfFalse),
             TypeBinaryExpression typeIs => TypeTest(typeIs),
             NewExpression create => Create(create),
@@ -55,6 +63,16 @@ namespace Catchy.Sdk
             BinaryExpression binary => Binary(binary),
             _ => throw new NotSupportedException($"A condition cannot contain a {node.NodeType} expression: {node}"),
         };
+
+        // A nested lambda that uses the condition's parameters gets their values as constants, so it compiles on its own.
+        private LambdaExpression Bind(LambdaExpression lambda)
+            => _parameters.Count == 0 ? lambda : (LambdaExpression)new ParameterBinder(_parameters).Visit(lambda);
+
+        private sealed class ParameterBinder(IReadOnlyDictionary<ParameterExpression, object?> parameters) : ExpressionVisitor
+        {
+            protected override Expression VisitParameter(ParameterExpression node)
+                => parameters.TryGetValue(node, out var value) ? Expression.Constant(value, node.Type) : node;
+        }
 
         // A member or method of null throws as it would in C#.
         private object Required(Expression node)

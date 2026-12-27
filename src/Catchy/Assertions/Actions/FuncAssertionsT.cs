@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Catchy.Sdk;
@@ -114,6 +115,34 @@ namespace Catchy
         {
             a.Link("CompletesWithin", expr);
             a.Op(a => FuncChecks.CompleteWithin(a.Wrap(), timeout, a.IsSkipped(), expr));
+            return a;
+        }
+
+        /// <summary>
+        /// Asserts that the function's result makes <paramref name="condition"/> true:
+        /// <c>That(fetch).Returns(o =&gt; o.Status == Status.Shipped).Within(timeout)</c>. Each attempt of a polled, retried or
+        /// held chain calls the function again; the failure shows each part of the condition for the last result.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<Func<Task<T>>> Returns<T>(this ValueAssertions<Func<Task<T>>> a, Expression<Func<T, bool>> condition,
+            [CallerArgumentExpression(nameof(condition))] string? expr = null)
+        {
+            a.Link("Returns", expr);
+            a.Op(c => ResultChecks.Returns(c.GetValue(), condition, expr, c.IsSkipped()));
+            return a;
+        }
+
+        /// <summary>
+        /// Asserts that the chain <paramref name="check"/> builds on the function's result passes:
+        /// <c>That(fetch).Returns(items =&gt; Check.That(items).HasCountOf(3)).Within(timeout)</c>. Each attempt calls the
+        /// function again and runs the chain on the new result; only this chain's outcome reaches hooks and soft collection.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        public static ValueAssertions<Func<Task<T>>> Returns<T>(this ValueAssertions<Func<Task<T>>> a, Func<T, ValueAssertions> check,
+            [CallerArgumentExpression(nameof(check))] string? expr = null)
+        {
+            a.Link("Returns", expr);
+            a.Op(c => ResultChecks.Returns(c.GetValue(), check, expr, c.IsSkipped()));
             return a;
         }
 

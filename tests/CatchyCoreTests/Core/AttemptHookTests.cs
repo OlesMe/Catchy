@@ -39,7 +39,11 @@ namespace CatchyCoreTests.Core
 
             Assert.Equal([AssertionStatus.Failed], seen.Results);
             Assert.True(seen.Attempts.Count > 1, $"{seen.Attempts.Count} attempt(s)");
-            Assert.Same(thrown, seen.Attempts[^1]);
+            // The thrown failure is the last attempt's, with a first line telling how the attempts went.
+            var last = Assert.IsType<AssertionException>(seen.Attempts[^1]);
+            Assert.Equal(last.Chain, thrown.Chain);
+            Assert.EndsWith(last.Body!, thrown.Body);
+            Assert.StartsWith($"Failed {seen.Attempts.Count} attempts in ", thrown.Body);
         }
 
         [Fact]

@@ -517,6 +517,9 @@ await Assert.That(async () => await FetchData())
     .Succeeds().WithRetry(5, every: TimeSpan.FromMilliseconds(100));
 ```
 
+The failure of a polled or retried chain is its last attempt's, with a first line telling how the attempts went:
+`Failed 12 attempts in 5003 ms, the last one:`.
+
 In soft mode (`Assert.Soft.That(...)`) the attempts are repeated the same way; only the last failure is collected, once,
 when the time or the attempts run out. Assert inside the repeated delegate with a hard asserter: a soft one would collect
 a failure on every attempt.
@@ -535,6 +538,24 @@ await Assert.Holds(() => queue.Count == 0).During(TimeSpan.FromSeconds(2), every
 The failure starts with how long the chain held: `Held for 1200 ms of 2000 ms, then attempt 7 failed:`, followed by
 the failure of that attempt. It is the chain's outcome, so hooks see it once (`OnAssertion`) and `OnInterimError` sees
 no attempt. `.During` exists where `.Within` repeats the chain: on functions and on `Holds`.
+
+### Checks on a function's result: `.Returns(...)`
+
+`Returns` checks the result of an async function. Each attempt of `.Within`, `.WithRetry` or `.During` calls the
+function again and checks the new result:
+
+```csharp
+// a condition: the failure shows each part of it for the last result
+await Assert.That(() => repo.GetOrderAsync(id)).Returns(o => o.Status == Status.Shipped).Within(TimeSpan.FromSeconds(5));
+
+// any chain on the result
+await Assert.That(() => queue.PeekAllAsync()).Returns(items => Check.That(items).HasCountOf(3)).Within(TimeSpan.FromSeconds(5));
+```
+
+The chain form runs the returned chain as part of the attempt, whatever asserter started it: a failure fails the
+attempt, and only the outer chain's outcome reaches hooks and soft collection. The inner chain cannot be polled itself;
+`Within`, `WithRetry` and `During` go on the outer one. When the function throws, the attempt fails with its exception.
+For a synchronous function, poll a condition: `Assert.Holds(() => repo.GetOrder(id).Status == Status.Shipped).Within(...)`.
 
 ### `.When(condition)` / `.WhenNot(condition)`
 
