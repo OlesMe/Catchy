@@ -387,6 +387,16 @@ var assert = Asserter.NewStateful(cfg =>
 An `OnFlush` callback that throws is reported the same way, after the flush: a `HookException` that carries the
 soft failures.
 
+A reporter or a tracer does not create the asserters it reports on, and an asserter with settings of its own does not
+take the hooks of `AssertionSettings.Global`. For that there are observers of the whole process, in `Catchy.Sdk`:
+
+```csharp
+IDisposable subscription = AssertionObservers.Add(info => { trace.Write(info); return ValueTask.CompletedTask; });
+```
+
+An observer sees what `OnAssertion` sees, from every asserter, until the subscription is disposed. Observers run before the
+hooks of the asserter, and an exception in one is treated like that of an `OnAssertion` hook.
+
 Use wrappers for concerns like:
 
 - timing/metrics,

@@ -535,7 +535,7 @@ namespace Catchy.Sdk
                 _attemptResults.Add(info);
                 return;
             }
-            await InvokeHooksAsync("OnAssertion", Settings.OnAssertion, info).ConfigureAwait(false);
+            await InvokeHooksAsync("OnAssertion", AssertionObservers.Current, Settings.OnAssertion, info).ConfigureAwait(false);
         }
 
         public async Task NotifySoftFailAsync(CheckOperation op, IReadOnlyList<string> links, Exception ex)
@@ -544,17 +544,18 @@ namespace Catchy.Sdk
             var handlers = Settings.OnSoftFailure;
             if (handlers.Count == 0) return;
             var info = BuildInfo(op, links, AssertionStatus.Failed, ex, default);
-            await InvokeHooksAsync("OnSoftFailure", handlers, info).ConfigureAwait(false);
+            await InvokeHooksAsync("OnSoftFailure", [], handlers, info).ConfigureAwait(false);
         }
 
         // Every hook runs. Their errors go to the OnHookError handlers; without handlers they are thrown as one
         // HookException that also carries the assertion's own failure, so neither is lost.
-        private async Task InvokeHooksAsync(string hook, IReadOnlyList<Func<AssertionInfo, ValueTask>> hooks, AssertionInfo info)
+        private async Task InvokeHooksAsync(string hook, Func<AssertionInfo, ValueTask>[] observers,
+            IReadOnlyList<Func<AssertionInfo, ValueTask>> hooks, AssertionInfo info)
         {
             List<Exception>? errors = null;
-            for (int i = 0; i < hooks.Count; i++)
+            for (int i = 0; i < observers.Length + hooks.Count; i++)
             {
-                try { await hooks[i](info).ConfigureAwait(false); }
+                try { await (i < observers.Length ? observers[i] : hooks[i - observers.Length])(info).ConfigureAwait(false); }
                 catch (Exception ex) { (errors ??= []).Add(ex); }
             }
             if (errors is null) return;
