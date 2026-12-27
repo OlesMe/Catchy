@@ -108,7 +108,7 @@ namespace Catchy.Analyzers.Diagnostics
             foreach (var nestedInvocation in invocation.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>())
             {
                 var symbol = semanticModel.GetSymbolInfo(nestedInvocation).Symbol as IMethodSymbol;
-                if (symbol?.Name != "That")
+                if (symbol?.Name is not ("That" or "Holds"))
                     continue;
 
                 if (nestedInvocation.Expression is not MemberAccessExpressionSyntax memberAccess)

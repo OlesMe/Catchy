@@ -17,6 +17,7 @@
 8. [Extension authoring](#8-extension-authoring)
 9. [Extension compatibility notes](#9-extension-compatibility-notes)
 10. [Type shapes and NativeAOT](#10-type-shapes-and-nativeaot)
+11. [Conditions: `Holds`](#11-conditions-holds)
 
 ---
 
@@ -335,3 +336,25 @@ overloads `[GenerateArityOverloads]` emits keep the mark on their type parameter
 
 `tests/AotSmoke` is published with NativeAOT by `scripts/aot-smoke.ps1`, which fails on any trimming or AOT warning
 and runs the native tests.
+
+## 11. Conditions: `Holds`
+
+`Holds(Expression<Func<bool>>)` (`src/Catchy/Assertions/Conditions/`) takes the condition as an expression tree the
+compiler builds at the call site. An interceptor cannot do this job: it receives the same arguments as the call it
+replaces, a compiled delegate whose captured locals generated code cannot reach. The entry adds one op,
+`ConditionChecks.Holds` (`src/Catchy/Checks/Conditions/`):
+
+- `ConditionEvaluator` walks the tree with no `Compile()`: each node is evaluated once and its value recorded.
+  `Arithmetic` and `Conversions` implement the built-in operators and casts over boxed operands as C# defines them,
+  lifted nullable forms included. User-defined and decimal operators arrive as methods and are invoked. A nested lambda
+  (an argument of a LINQ method) is compiled into its delegate, which NativeAOT interprets. A node type the C#
+  compiler does not produce fails with `NotSupportedException`.
+- C# 14 binds an array's methods to `MemoryExtensions` over spans, also in expression trees. `Contains` is evaluated on
+  the array (`Array.IndexOf`). Any other method that takes or returns a span is refused by name, because reflection
+  cannot pass a span.
+- `ConditionText` writes each node as C#: a closure field reads as its local, an extension method reads as a call on
+  its first argument, and a conversion the compiler inserted is left out. The message lists the evaluated parts with
+  their values, without literals, lambdas and the condition itself.
+
+The op's predicate creates a new evaluator on each run, so `Within` and `WithRetry` (slot `TaskExecutionOptions`)
+evaluate the condition again on each attempt.
