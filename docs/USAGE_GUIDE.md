@@ -843,6 +843,42 @@ await Assert.That(order.Value.Total).IsGreaterThan(0);
 soft mode or was skipped by `When(...)`. `Succeeds(out var result)` and `DoesNotThrow(out var result)` capture a result
 the same way.
 
+### Conditions: `Holds(() => condition)`
+
+`Holds` asserts a boolean condition. When it is false, the failure shows the value of every part of it:
+
+```csharp
+await Assert.Holds(() => order.Total == expected.Total * 2);
+```
+
+```text
+Expected order.Total == expected.Total * 2 to be true, but it was false
+  order              = Order { Total = 10, Lines = [Line { … }] }
+  order.Total        = 10
+  expected           = Order { Total = 6, Lines = [] }
+  expected.Total     = 6
+  expected.Total * 2 = 12
+```
+
+The compiler passes the lambda as an expression tree, and Catchy evaluates it part by part, each part once, with the
+C# semantics of every operator and cast. `&&`, `||`, `?:` and `??` skip what C# skips, and the parts they skip are not
+listed. When a part throws, the failure names that part and the exception instead of letting the exception through.
+A lambda passed to a method inside the condition (`lines.Any(l => l.Qty > 5)`) runs as a delegate, and its own parts
+are not listed.
+
+`.Within(timeout, every)` and `.WithRetry(times, every)` evaluate the condition again on every attempt, and the
+failure shows the values of the last attempt:
+
+```csharp
+await Assert.Holds(() => queue.Count == 0).Within(TimeSpan.FromSeconds(5));
+```
+
+What a condition cannot contain is what the C# compiler refuses in an expression tree: assignments, `await`, local
+functions, `ref struct` values. Under C# 14 an array's `Contains` binds to a span method; `Holds` evaluates it on the
+array. The other span methods (`SequenceEqual`, `StartsWith`, ... on an array) fail with a message that names them:
+call them outside the condition. `Holds` is not an overload of `That`: a lambda that throws, as in
+`That(() => throw ...)`, fits any return type and would match both.
+
 ### Sub-Chain Projection
 
 ```csharp
@@ -929,6 +965,10 @@ message naming the type; register it for the assembly:
 
 Private and protected nested types and file-local types cannot be registered. Under JIT a type the generator did not
 see is read by reflection.
+
+A condition passed to `Holds` is evaluated without generating code. Two forms inside it make the expression tree the
+compiler builds warn in an AOT build: an array literal (`new[] { ... }`, `Expression.NewArrayInit`) and an object
+initializer (`new Line { Qty = 2 }`, `Expression.Bind`). Create those values before the condition and use them in it.
 
 Some APIs need reflection the trimmer cannot follow and carry `[RequiresUnreferencedCode]`, so an AOT build warns where
 they are called:
