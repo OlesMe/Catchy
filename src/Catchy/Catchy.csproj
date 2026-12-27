@@ -11,6 +11,7 @@
 	<RootNamespace>Catchy</RootNamespace>
 	<Description>Core Catchy async-native fluent assertions for .NET with generator-powered assertion surfaces.</Description>
 	<PackageReadmeFile>README.md</PackageReadmeFile>
+	<IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
   </PropertyGroup>
 
   <!-- Polyfills are for the APIs netstandard2.0 lacks (OverloadResolutionPriority also for net8.0); the newer targets use the framework's. -->

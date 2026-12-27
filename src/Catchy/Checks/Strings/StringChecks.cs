@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
 namespace Catchy.Sdk
@@ -300,6 +301,7 @@ namespace Catchy.Sdk
                 () => actual is null ? "Expected a string, but was null" : $"Expected JSON to be structurally equivalent to {Fmt(expectedJson, expectedExpr)}",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static CheckOperation IsJsonSerializable<T>(string? actual, bool isSkipped)
             => CheckOperation.Sync(
                 () =>

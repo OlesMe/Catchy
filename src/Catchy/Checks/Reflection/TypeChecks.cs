@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace Catchy.Sdk
@@ -187,24 +188,28 @@ namespace Catchy.Sdk
                 () => $"Expected {actual?.Name ?? "null"} not to be a static class",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation HasProperty(Type? actual, string propertyName, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () => actual is not null && actual.GetProperty(propertyName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static) is not null,
                 () => $"Expected {actual?.Name ?? "null"} to have property {Fmt(propertyName, expr)}",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation DoesNotHaveProperty(Type? actual, string propertyName, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () => actual is null || actual.GetProperty(propertyName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static) is null,
                 () => $"Expected {actual?.Name ?? "null"} not to have property {Fmt(propertyName, expr)}",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation HasMethod(Type? actual, string methodName, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () => actual is not null && actual.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Any(m => m.Name == methodName),
                 () => $"Expected {actual?.Name ?? "null"} to have method {Fmt(methodName, expr)}",
                 isSkipped);
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         public static CheckOperation DoesNotHaveMethod(Type? actual, string methodName, bool isSkipped, string? expr = null)
             => CheckOperation.Sync(
                 () => actual is null || !actual.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Any(m => m.Name == methodName),

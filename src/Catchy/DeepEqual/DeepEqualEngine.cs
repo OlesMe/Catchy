@@ -1,16 +1,9 @@
 using System.Collections;
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 
 namespace Catchy.Sdk
 {
     internal static class DeepEqualEngine
     {
-        private const string ReflectionWarning =
-      "Deep equality uses reflection for unknown types. " +
-      "Decorate your types with [Assertable] to generate AOT-safe comparators.";
-
-        [RequiresUnreferencedCode(ReflectionWarning)]
         public static bool AreEqualObjects(object? a, object? b, EqualsOptions opts,
             DeepEqualRuleContainer? localRules = null)
         {
@@ -39,7 +32,6 @@ namespace Catchy.Sdk
         /// (<c>Lines[1].Qty: 2 != 5</c>). Members and collection items are followed down to the values that differ;
         /// values compared by a rule, strings, numbers and other BCL values are reported whole.
         /// </summary>
-        [RequiresUnreferencedCode(ReflectionWarning)]
         public static IEnumerable<string> GetDiffs(object? a, object? b, EqualsOptions opts,
             DeepEqualRuleContainer? localRules = null)
         {
@@ -54,7 +46,6 @@ namespace Catchy.Sdk
             return diffs;
         }
 
-        [RequiresUnreferencedCode(ReflectionWarning)]
         private static void Diff(string path, object? a, object? b, EqualsOptions opts,
             DeepEqualRuleContainer? localRules, List<string> diffs, HashSet<(int, int)> visited, int depth)
         {
@@ -88,46 +79,37 @@ namespace Catchy.Sdk
                     System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b))))
                 return;
 
-            var typeA = a.GetType();
-            var typeB = b.GetType();
-            bool crossType = typeA != typeB;
-            var propsA = ReflectionMappingCache.GetReadableProperties(typeA);
+            var shapeA = ShapeOf(a.GetType());
+            var shapeB = ShapeOf(b.GetType());
+            bool crossType = shapeA != shapeB;
 
-            foreach (var propA in propsA)
+            foreach (var memberA in shapeA.Members)
             {
-                if (opts.ShouldExclude(propA.Name)) continue;
-                var member = path.Length == 0 ? propA.Name : $"{path}.{propA.Name}";
+                if (opts.ShouldExclude(memberA.Name)) continue;
+                var member = path.Length == 0 ? memberA.Name : $"{path}.{memberA.Name}";
 
-                PropertyInfo? propB = null;
-                if (crossType)
+                var memberB = crossType ? shapeB.Find(memberA.Name, opts.IgnoreMemberNameCase) : memberA;
+                if (memberB is null)
                 {
-                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, opts.IgnoreMemberNameCase);
-                    if (propB is null)
-                    {
-                        if (!opts.IgnoreExtraProperties)
-                            diffs.Add($"  {member}: present on actual, missing on expected");
-                        continue;
-                    }
+                    if (!opts.IgnoreExtraProperties)
+                        diffs.Add($"  {member}: present on actual, missing on expected");
+                    continue;
                 }
 
-                var valA = propA.GetValue(a);
-                var valB = crossType ? propB!.GetValue(b) : propA.GetValue(b);
+                var valA = memberA.Get(a);
+                var valB = memberB.Get(b);
                 if (opts.IgnoreNullProperties && valA is null && valB is null) continue;
                 Diff(member, valA, valB, opts, localRules, diffs, visited, depth + 1);
             }
 
             if (!crossType || opts.IgnoreExtraProperties) return;
 
-            var propNamesA = new HashSet<string>(propsA.Select(p => p.Name),
+            var namesA = new HashSet<string>(shapeA.Members.Select(m => m.Name),
                 opts.IgnoreMemberNameCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-            foreach (var propB2 in ReflectionMappingCache.GetReadableProperties(typeB))
-            {
-                if (!propNamesA.Contains(propB2.Name) && !opts.ShouldExclude(propB2.Name))
-                    diffs.Add($"  {(path.Length == 0 ? propB2.Name : $"{path}.{propB2.Name}")}: missing on actual, present on expected");
-            }
+            foreach (var memberB in shapeB.Members.Where(m => !namesA.Contains(m.Name) && !opts.ShouldExclude(m.Name)))
+                diffs.Add($"  {(path.Length == 0 ? memberB.Name : $"{path}.{memberB.Name}")}: missing on actual, present on expected");
         }
 
-        [RequiresUnreferencedCode(ReflectionWarning)]
         private static void DiffItems(string path, List<object?> listA, List<object?> listB, EqualsOptions opts,
             DeepEqualRuleContainer? localRules, List<string> diffs, HashSet<(int, int)> visited, int depth)
         {
@@ -175,12 +157,29 @@ namespace Catchy.Sdk
             if (depth > 0 && (localRules?.TryCompare(a, b, out _) == true || DeepEqualRuleRegistry.TryCompare(a, b, out _)))
                 return true;
             if (a is IEnumerable && b is IEnumerable && a is not string && b is not string) return false;
-            return IsBclValue(a.GetType()) || IsBclValue(b.GetType());
+            return IsComparedWhole(a.GetType()) || IsComparedWhole(b.GetType());
         }
 
-        private static bool IsBclValue(Type t)
-            => t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal)
-            || (t.Namespace is { } ns && (ns == "System" || ns.StartsWith("System.", StringComparison.Ordinal)));
+        // Strings, numbers, enums and the other BCL values compare with Equals; key-value pairs and tuples hold values of
+        // their own and are compared member by member.
+        private static bool IsComparedWhole(Type t)
+        {
+            if (t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal)) return true;
+            if (t.Namespace is not { } ns || (ns != "System" && !ns.StartsWith("System.", StringComparison.Ordinal))) return false;
+            if (!t.IsGenericType) return true;
+            var name = t.Name;
+            return !(t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
+                || name.StartsWith("Tuple`", StringComparison.Ordinal)
+                || name.StartsWith("ValueTuple`", StringComparison.Ordinal));
+        }
+
+        // The members to compare: the generated shape, else one read by reflection. NativeAOT has only generated ones.
+        private static TypeShape ShapeOf(Type type)
+            => TypeShapes.Get(type) ?? throw new NotSupportedException(
+                $"{TypeHelper.FriendlyName(type)} is compared member by member, and under NativeAOT its members come from the "
+                + "source generator, which sees the types passed to IsEquivalentTo, ContainsEquivalentOf, IsDeepCloneOf and "
+                + "DeepEqualRule. For a type known only at run time (a subtype, an implementation of an interface), add "
+                + $"[assembly: ComparedByMembers(typeof({TypeHelper.FriendlyName(type)}))].");
 
         internal static bool AreEqualSkippingRegistry(object? a, object? b, EqualsOptions opts)
         {
@@ -191,45 +190,42 @@ namespace Catchy.Sdk
         // A rule that compares members by name: the members of a against the same-named members of b, at the top level
         // only (below it the values compare as usual, rules included), leaving out the names a rule handles itself.
 
-        [RequiresUnreferencedCode(ReflectionWarning)]
         internal static bool AreMembersEqual(object? a, object? b, ISet<string> skipSource, ISet<string> skipTarget)
         {
             if (ReferenceEquals(a, b)) return true;
             if (a is null || b is null) return false;
             var opts = new EqualsOptions();
             var visited = new HashSet<(int, int)>();
-            var typeB = b.GetType();
-            foreach (var propA in ReflectionMappingCache.GetReadableProperties(a.GetType()))
+            var shapeB = ShapeOf(b.GetType());
+            foreach (var memberA in ShapeOf(a.GetType()).Members)
             {
-                if (skipSource.Contains(propA.Name)) continue;
-                var propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, ignoreCase: false);
-                if (propB is null || skipTarget.Contains(propB.Name)) return false;
-                if (!AreEqual(propA.GetValue(a), propB.GetValue(b), opts, visited, 1)) return false;
+                if (skipSource.Contains(memberA.Name)) continue;
+                var memberB = shapeB.Find(memberA.Name, ignoreCase: false);
+                if (memberB is null || skipTarget.Contains(memberB.Name)) return false;
+                if (!AreEqual(memberA.Get(a), memberB.Get(b), opts, visited, 1)) return false;
             }
             return true;
         }
 
-        [RequiresUnreferencedCode(ReflectionWarning)]
         internal static IEnumerable<string> MemberDiffs(object? a, object? b, ISet<string> skipSource, ISet<string> skipTarget)
         {
             if (a is null || b is null) return ReferenceEquals(a, b) ? [] : [$"  {ValueFormatter.Format(a)} != {ValueFormatter.Format(b)}"];
             var opts = new EqualsOptions();
             var diffs = new List<string>();
             var visited = new HashSet<(int, int)>();
-            var typeB = b.GetType();
-            foreach (var propA in ReflectionMappingCache.GetReadableProperties(a.GetType()))
+            var shapeB = ShapeOf(b.GetType());
+            foreach (var memberA in ShapeOf(a.GetType()).Members)
             {
-                if (skipSource.Contains(propA.Name)) continue;
-                var propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, ignoreCase: false);
-                if (propB is null || skipTarget.Contains(propB.Name))
-                    diffs.Add($"  {propA.Name}: present on actual, missing on expected");
+                if (skipSource.Contains(memberA.Name)) continue;
+                var memberB = shapeB.Find(memberA.Name, ignoreCase: false);
+                if (memberB is null || skipTarget.Contains(memberB.Name))
+                    diffs.Add($"  {memberA.Name}: present on actual, missing on expected");
                 else
-                    Diff(propA.Name, propA.GetValue(a), propB.GetValue(b), opts, null, diffs, visited, 1);
+                    Diff(memberA.Name, memberA.Get(a), memberB.Get(b), opts, null, diffs, visited, 1);
             }
             return diffs;
         }
 
-        [RequiresUnreferencedCode(ReflectionWarning)]
         internal static bool AreEqual(object? a, object? b, EqualsOptions opts,
             HashSet<(int, int)> visited, int depth, DeepEqualRuleContainer? instanceRules = null,
             bool skipRegistry = false)
@@ -258,37 +254,35 @@ namespace Catchy.Sdk
             if (a is IEnumerable ea && b is IEnumerable eb)
                 return AreEnumerablesEqual(ea, eb, opts, visited, depth, instanceRules);
 
+            if (IsComparedWhole(typeA) || IsComparedWhole(typeB)) return a.Equals(b);
+
             int hA = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(a);
             int hB = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b);
             if (!visited.Add((hA, hB)))
                 return opts.IgnoreCyclicReferences;
 
-            return ArePropertiesEqual(a, b, typeA, typeB, opts, visited, depth, instanceRules);
+            return AreMembersEqual(a, b, typeA, typeB, opts, visited, depth, instanceRules);
         }
 
-        private static bool ArePropertiesEqual(object a, object b, Type typeA, Type typeB,
+        private static bool AreMembersEqual(object a, object b, Type typeA, Type typeB,
             EqualsOptions opts, HashSet<(int, int)> visited, int depth, DeepEqualRuleContainer? localRules)
         {
-            var propsA = ReflectionMappingCache.GetReadableProperties(typeA);
-            bool crossType = typeA != typeB;
+            var shapeA = ShapeOf(typeA);
+            var shapeB = typeA == typeB ? shapeA : ShapeOf(typeB);
 
-            foreach (var propA in propsA)
+            foreach (var memberA in shapeA.Members)
             {
-                if (opts.ShouldExclude(propA.Name)) continue;
+                if (opts.ShouldExclude(memberA.Name)) continue;
 
-                PropertyInfo? propB = null;
-                if (crossType)
+                var memberB = shapeA == shapeB ? memberA : shapeB.Find(memberA.Name, opts.IgnoreMemberNameCase);
+                if (memberB is null)
                 {
-                    propB = ReflectionMappingCache.TryGetProperty(typeB, propA.Name, opts.IgnoreMemberNameCase);
-                    if (propB is null)
-                    {
-                        if (opts.IgnoreExtraProperties) continue;
-                        return false;
-                    }
+                    if (opts.IgnoreExtraProperties) continue;
+                    return false;
                 }
 
-                var valA = propA.GetValue(a);
-                var valB = crossType ? propB!.GetValue(b) : propA.GetValue(b);
+                var valA = memberA.Get(a);
+                var valB = memberB.Get(b);
 
                 if (opts.IgnoreNullProperties && valA is null && valB is null) continue;
                 if (!AreEqual(valA, valB, opts, visited, depth + 1, localRules)) return false;
@@ -324,45 +318,5 @@ namespace Catchy.Sdk
             t == typeof(byte) || t == typeof(sbyte) || t == typeof(short) || t == typeof(ushort)
             || t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong)
             || t == typeof(float) || t == typeof(double) || t == typeof(decimal);
-    }
-
-    internal static class ReflectionMappingCache
-    {
-        private static readonly Dictionary<Type, PropertyInfo[]> _arrayCache = [];
-        private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> _dictCache = [];
-        private static readonly object _lock = new();
-
-        public static PropertyInfo[] GetReadableProperties(
-            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-            Type type)
-        {
-            lock (_lock)
-            {
-                if (_arrayCache.TryGetValue(type, out var cached)) return cached;
-                var props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
-                    .ToArray();
-                _arrayCache[type] = props;
-                return props;
-            }
-        }
-
-        /// <summary>The readable property <paramref name="name"/>; ignoring case, an exact match still comes first.</summary>
-        public static PropertyInfo? TryGetProperty(
-            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-            Type type, string name, bool ignoreCase)
-        {
-            lock (_lock)
-            {
-                if (!_dictCache.TryGetValue(type, out var dict))
-                {
-                    dict = GetReadableProperties(type)
-                        .ToDictionary(p => p.Name, StringComparer.Ordinal);
-                    _dictCache[type] = dict;
-                }
-                if (dict.TryGetValue(name, out var prop) || !ignoreCase) return prop;
-                return Array.Find(GetReadableProperties(type), p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-            }
-        }
     }
 }

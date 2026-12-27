@@ -1051,6 +1051,9 @@ namespace Catchy.SourceGenerator
         // compiler fills it at the user's call site rather than leaving the default.
         private sealed record ExtraParam(string Type, string Name, string? Default, string? CaeTarget, string? CallerInfo);
 
+        private static bool IsComparedByMembers(ISymbol symbol)
+            => symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == ComparedByMembersAttributeFqn);
+
         private static ArityMethodModel? GetArityModel(
             GeneratorAttributeSyntaxContext ctx, System.Threading.CancellationToken ct)
         {
@@ -1121,7 +1124,10 @@ namespace Catchy.SourceGenerator
                 ? containingType.ContainingNamespace.ToDisplayString()
                 : "Catchy";
 
-            var methodTypeParameters = method.TypeParameters.Select(tp => tp.Name).ToImmutableArray();
+            // A type parameter marked [ComparedByMembers] keeps the mark, so the overload's call sites register shapes too.
+            var methodTypeParameters = method.TypeParameters
+                .Select(tp => IsComparedByMembers(tp) ? $"[global::{ComparedByMembersAttributeFqn}] {tp.Name}" : tp.Name)
+                .ToImmutableArray();
             var methodConstraints = method.TypeParameters
                 .Select(BuildTypeParameterConstraintClause)
                 .Where(c => !string.IsNullOrWhiteSpace(c))

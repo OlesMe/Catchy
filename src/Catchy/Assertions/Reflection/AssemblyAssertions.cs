@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -31,6 +32,7 @@ namespace Catchy
     // Assembly -> IEnumerable<Type> selectors
     // -------------------------------------------------------------------------
 
+    [RequiresUnreferencedCode(Trimming.AssemblyTypes)]
     public static class AssemblyTypeSelectors
     {
         public static ValueAssertions<IEnumerable<Type>?> Types(this ValueAssertions<Assembly> a)
@@ -203,10 +205,12 @@ namespace Catchy
         public static ValueAssertions<IEnumerable<Type>?> AreNotGeneric(this ValueAssertions<IEnumerable<Type>?> a)
         { a.Link("AreNotGeneric"); a.Op(op => ArchTypeChecks.NoneAreGeneric([.. a.GetValue()!], op.IsSkipped())); return a; }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<Type>?> AreImmutable(this ValueAssertions<IEnumerable<Type>?> a)
         { a.Link("AreImmutable"); a.Op(op => ArchTypeChecks.AllAreImmutable([.. a.GetValue()!], op.IsSkipped())); return a; }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<Type>?> AreMutable(this ValueAssertions<IEnumerable<Type>?> a)
         { a.Link("AreMutable"); a.Op(op => ArchTypeChecks.AllAreMutable([.. a.GetValue()!], op.IsSkipped())); return a; }
@@ -307,10 +311,12 @@ namespace Catchy
         public static ValueAssertions<IEnumerable<Type>?> DoNotResideInNamespace(this ValueAssertions<IEnumerable<Type>?> a, string ns, [CallerArgumentExpression(nameof(ns))] string? expr = null)
         { a.Link("DoNotResideInNamespace", expr); a.Op(op => ArchTypeChecks.NoneResideInNamespace([.. a.GetValue()!], ns, exactMatch: false, op.IsSkipped())); return a; }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<Type>?> HaveDependencyOn(this ValueAssertions<IEnumerable<Type>?> a, string namespaceOrAssembly, [CallerArgumentExpression(nameof(namespaceOrAssembly))] string? expr = null)
         { a.Link("HaveDependencyOn", expr); a.Op(op => ArchTypeChecks.AllHaveDependencyOn([.. a.GetValue()!], namespaceOrAssembly, op.IsSkipped())); return a; }
 
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
         public static ValueAssertions<IEnumerable<Type>?> DoNotHaveDependencyOn(this ValueAssertions<IEnumerable<Type>?> a, string namespaceOrAssembly, [CallerArgumentExpression(nameof(namespaceOrAssembly))] string? expr = null)
         { a.Link("DoNotHaveDependencyOn", expr); a.Op(op => ArchTypeChecks.NoneHaveDependencyOn([.. a.GetValue()!], namespaceOrAssembly, op.IsSkipped())); return a; }
@@ -346,6 +352,7 @@ namespace Catchy
 
     internal static class ReflectionHelpers
     {
+        [RequiresUnreferencedCode(Trimming.TypeMembers)]
         internal static bool IsRecord(Type t)
             => t.IsClass
             && (t.GetProperty("EqualityContract", BindingFlags.Instance | BindingFlags.NonPublic) is not null

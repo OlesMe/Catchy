@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Published with NativeAOT and run (scripts/aot-smoke.ps1): Catchy and the generated type shapes must work with no
+       reflection metadata beyond what trimming keeps, and the publish must report no trimming or AOT warning. -->
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<OutputType>Exe</OutputType>
+	<Nullable>enable</Nullable>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<IsTestProject>true</IsTestProject>
+	<PublishAot>true</PublishAot>
+	<TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<PackageReference Include="TUnit" Version="1.62.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\..\src\Catchy\Catchy.csproj" />
+	<ProjectReference Include="..\..\src\Catchy.TUnit\Catchy.TUnit.csproj" />
+	<!-- As the Catchy package delivers it: the type shapes come from Catchy.Analyzers, not the opt-in source generator. -->
+	<ProjectReference Include="..\..\src\Catchy.Analyzers\Catchy.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

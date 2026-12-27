@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Catchy.Sdk;
@@ -53,12 +54,14 @@ namespace Catchy
 
         /// <summary>Asserts that the selected JSON value equals <paramref name="expected"/>.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static ValueAssertions<JsonElement?> HasValue(this ValueAssertions<JsonElement?> a, object? expected,
             [CallerArgumentExpression(nameof(expected))] string? expr = null)
         { a.Link("HasValue", expr); a.Op(a => JsonChecks.HasValue(a.GetValue(), JsonPathContextSlots.GetCurrentPath(a.GetPipeline()), expected, a.IsSkipped(), expr)); return a; }
 
         /// <summary>Asserts that the selected JSON value does not equal <paramref name="unexpected"/>.</summary>
         [DebuggerHidden, StackTraceHidden, AssertionMethod]
+        [RequiresUnreferencedCode(Trimming.JsonSerialization), RequiresDynamicCode(Trimming.JsonSerialization)]
         public static ValueAssertions<JsonElement?> DoesNotHaveValue(this ValueAssertions<JsonElement?> a, object? unexpected,
             [CallerArgumentExpression(nameof(unexpected))] string? expr = null)
         { a.Link("DoesNotHaveValue", expr); a.Op(a => JsonChecks.DoesNotHaveValue(a.GetValue(), JsonPathContextSlots.GetCurrentPath(a.GetPipeline()), unexpected, a.IsSkipped(), expr)); return a; }

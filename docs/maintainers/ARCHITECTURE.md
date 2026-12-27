@@ -16,6 +16,7 @@
 7. [Source generator rules & constraints](#7-source-generator-rules--constraints)
 8. [Extension authoring](#8-extension-authoring)
 9. [Extension compatibility notes](#9-extension-compatibility-notes)
+10. [Type shapes and NativeAOT](#10-type-shapes-and-nativeaot)
 
 ---
 
@@ -309,3 +310,28 @@ the integration packages use.
 - Prefer generator-based typed surfaces for repeated type families to keep IntelliSense focused.
 - Validate extension behavior in project tests and, for package scenarios, with package-consumption smoke projects.
 - Keep primary docs current-state only.
+
+---
+
+## 10. Type shapes and NativeAOT
+
+Deep equality (`DeepEqualEngine`) and the formatter read an object's members through one seam, `TypeShapes.Get(type)`
+(`src/Catchy/DeepEqual/TypeShapes.cs`): the public readable instance properties (a value tuple: its fields), each with
+a getter, and whether the type has text of its own. A shape comes from one of two places:
+
+- **Generated.** `TypeShapeGenerator` in `Catchy.Analyzers` (shipped in the `Catchy` package, so it runs in every
+  consumer) finds the calls whose method marks a parameter or type parameter `[ComparedByMembers]`, takes the static
+  type of the argument, walks the members, collection items, key-value pairs and tuples, and emits a module initializer
+  calling `TypeShapes.For<T>(...).Member(...).Register()`. An anonymous type is written as a prototype object with the
+  same members (`TypeShapes.For(new { A = default(int) }, ...)`): within an assembly that is the same type.
+  `[assembly: ComparedByMembers(typeof(X))]` adds roots the call sites do not name.
+- **Reflected**, for a type with no generated shape, only where dynamic code is supported. Under NativeAOT
+  (`RuntimeFeature.IsDynamicCodeSupported` is false) `Get` returns null and the engine fails with a message naming the
+  type, instead of comparing over members trimming may have removed.
+
+Values compared whole (strings, numbers, enums, other `System.*` types except key-value pairs and tuples) never need a
+shape. A new assertion that compares member by member marks what it compares `[ComparedByMembers]`; the arity
+overloads `[GenerateArityOverloads]` emits keep the mark on their type parameters.
+
+`tests/AotSmoke` is published with NativeAOT by `scripts/aot-smoke.ps1`, which fails on any trimming or AOT warning
+and runs the native tests.

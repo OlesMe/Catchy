@@ -41,6 +41,13 @@ The generator is delivered as an opt-in package asset, not as consumer-authored 
 
 This keeps generator usage explicit while still avoiding manual analyzer project references when the generator package is added.
 
+### Type shapes
+
+The type-shape generator is not part of `Catchy.SourceGenerator`: it lives in `Catchy.Analyzers`, which the `Catchy`
+package ships, so deep equality works under NativeAOT with `Catchy` alone. See "Type shapes and NativeAOT" in
+[ARCHITECTURE.md](ARCHITECTURE.md). The one link to this generator: `[GenerateArityOverloads]` copies
+`[ComparedByMembers]` from a type parameter to the overloads it emits.
+
 ## Repository implementation points
 
 - Generator project: `src/Catchy.SourceGenerator`

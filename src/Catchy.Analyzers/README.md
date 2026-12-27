@@ -8,6 +8,10 @@ Roslyn analyzers for Catchy. They ship inside the `Catchy` package and are activ
 | CATCHY002 | Warning | Ambient soft assertion in detached async code (`Task.Run`, `Parallel.ForEach`): use an explicit soft asserter instance there. |
 | CATCHY003 | Warning | An `IAsyncEnumerable<T>` passed to `That(...)` as it is starts the object chain over the sequence object. Has a code fix that reads the items first, `That(await sequence.ToListAsync())`, where a `ToListAsync` is available and the code is in an async function. |
 
+The assembly also holds a source generator: it registers, at compile time, the members deep equality compares and
+failure messages show, for the types of the values passed to `That(...)`, `IsEquivalentTo`, `ContainsEquivalentOf`,
+`IsDeepCloneOf` and `DeepEqualRule.For` (see "NativeAOT and trimming" in the usage guide).
+
 ```csharp
 // warning CATCHY001: no assertion runs
 Assert.That(value).IsNotNull();
