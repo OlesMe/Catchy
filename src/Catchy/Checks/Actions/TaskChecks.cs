@@ -164,6 +164,10 @@ namespace Catchy.Sdk
 
         public static CheckOperation Throws<T, TException>(Task<T> task, TaskExecutionOptions opts, Func<TException, bool>? predicate, bool isSkipped)
             where TException : Exception
+            => Throws<TException>((Task)task, opts, predicate, isSkipped);
+
+        public static CheckOperation Throws<TException>(Task task, TaskExecutionOptions opts, Func<TException, bool>? predicate, bool isSkipped)
+            where TException : Exception
         {
             Exception? caught = null;
             Exception? wrong = null;
@@ -186,7 +190,7 @@ namespace Catchy.Sdk
                     return false;
                 }
 
-                try { _ = await task.ConfigureAwait(false); }
+                try { await task.ConfigureAwait(false); }
                 catch (TException ex) when (predicate is null || predicate(ex)) { caught = ex; }
                 catch (TException ex) { wrong = ex; }
                 catch (Exception ex) { wrong = ex; }

@@ -217,7 +217,7 @@ namespace CatchySourceGenTests
         [Arguments("await Should.ThrowAsync<TimeoutException>(work);", "await Check.That(work).Throws<TimeoutException>();")]
         [Arguments("await compute.Should().ThrowAsync<TimeoutException>();", "await Check.That(compute).Throws<int, TimeoutException>();")]
         [Arguments("await Should.ThrowAsync<TimeoutException>(() => work());", "await Check.That(() => work()).Throws<TimeoutException>();")]
-        [Arguments("pending.ShouldThrow<TimeoutException>();", "await Check.That(() => pending).Throws<TimeoutException>();")]
+        [Arguments("pending.ShouldThrow<TimeoutException>();", "await Check.That(pending).Throws<TimeoutException>();")]
         [Arguments("act.ShouldThrow<InvalidOperationException>();",
             "await Check.That(() => { act(); return Task.CompletedTask; }).Throws<InvalidOperationException>();")]
         public async Task A_statement_with_a_counterpart_is_rewritten(string statement, string expected)

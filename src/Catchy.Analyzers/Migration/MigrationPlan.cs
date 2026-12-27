@@ -376,10 +376,7 @@ namespace Catchy.Analyzers.Migration
         {
             var text = subject.WithoutTrivia().ToString();
             if (!steps.Any(s => s.Name is "Throws" or "DoesNotThrow")) return text;
-            if (IsFuncOfTask(type)) return text;
-            // Catchy's Throws over a task needs its result type; a Task without one is awaited through a Func<Task>.
-            if (IsTaskLike(type))
-                return ResultOf(type) is null && steps.Any(s => s.Name == "Throws") ? $"() => {text}" : text;
+            if (IsFuncOfTask(type) || IsTaskLike(type)) return text;
 
             // A synchronous delegate: Action or Func<T>.
             var invoke = (type as INamedTypeSymbol)?.DelegateInvokeMethod;
