@@ -879,6 +879,53 @@ array. The other span methods (`SequenceEqual`, `StartsWith`, ... on an array) f
 call them outside the condition. `Holds` is not an overload of `That`: a lambda that throws, as in
 `That(() => throw ...)`, fits any return type and would match both.
 
+### Snapshots: `MatchesSnapshot()` and `MatchesInlineSnapshot(...)`
+
+A snapshot assertion writes the value as text and compares it with the text accepted before. A string is written as
+it is. Any other value is written as indented JSON of its public members, in declaration order: collections as arrays,
+dictionaries as objects, enums by name.
+
+```csharp
+await Assert.That(order).MatchesSnapshot();
+await Assert.That(invoice.ToHtml()).MatchesSnapshot("html"); // a name for each snapshot of one test
+```
+
+The snapshot is a file in the folder of the test's source file: `OrderTests.Totals.verified.json` for the test
+`Totals` in `OrderTests.cs` (`.txt` for a string, the name after the test: `OrderTests.Totals.html.verified.txt`).
+When the file is missing or the text differs, the assertion fails with a line diff and writes the received text
+beside it (`OrderTests.Totals.received.json`). To accept it, rename the received file to `.verified`, or run the tests
+with `CATCHY_ACCEPT_SNAPSHOTS=1`, which writes every received text as the snapshot and passes. Commit the `.verified`
+files; keep `*.received.*` out of source control.
+
+An inline snapshot keeps the expected text in the test:
+
+```csharp
+await Assert.That(line).MatchesInlineSnapshot("""
+    {
+      "Sku": "A-1",
+      "Qty": 2
+    }
+    """);
+```
+
+Start one with no argument, `MatchesInlineSnapshot()`: the failure shows the text, and with `CATCHY_ACCEPT_SNAPSHOTS=1`
+the received text is written into the source file as a raw string literal, at the line the compiler recorded for the
+call. Run the accepting pass on the sources the tests were built from; after editing the file, build again.
+
+The settings are in `AssertionSettings.Snapshots`, globally or per asserter:
+
+- `ScrubGuids` and `ScrubDates` (on by default) write each `Guid`, `DateTime` and `DateTimeOffset` as `Guid_1`,
+  `DateTime_1`, ..., numbered in order of first appearance, so the same value keeps its number.
+- `Scrubbers` are replacements applied in order to the written text, for anything else that changes between runs.
+- `Directory` replaces the folder of the test's source file, for tests run where their sources are not: the default
+  comes from `[CallerFilePath]`, the path at build time.
+- `Accept` is the setting `CATCHY_ACCEPT_SNAPSHOTS` turns on.
+
+A test run once per case (`[Theory]`, `[Arguments]`) shares one snapshot name: the second case with other text fails
+and asks for a name per case, such as `MatchesSnapshot($"qty-{qty}")`. A member that throws is written as
+`threw <exception>: <message>`, and a reference back to an object being written as `cycle: <type>`. The items of an
+unordered collection (a `HashSet<T>`, a dictionary) are written in the order it enumerates them.
+
 ### Sub-Chain Projection
 
 ```csharp
@@ -969,6 +1016,10 @@ see is read by reflection.
 A condition passed to `Holds` is evaluated without generating code. Two forms inside it make the expression tree the
 compiler builds warn in an AOT build: an array literal (`new[] { ... }`, `Expression.NewArrayInit`) and an object
 initializer (`new Line { Qty = 2 }`, `Expression.Bind`). Create those values before the condition and use them in it.
+
+Snapshots write values member by member from the same type shapes as deep equality: the generator sees the static type
+of the value passed to `That`. A subtype or an interface implementation known only at run time needs
+`[assembly: ComparedByMembers(typeof(X))]`, or the snapshot fails with a message naming the type.
 
 Some APIs need reflection the trimmer cannot follow and carry `[RequiresUnreferencedCode]`, so an AOT build warns where
 they are called:

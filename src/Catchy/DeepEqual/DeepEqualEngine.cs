@@ -162,7 +162,7 @@ namespace Catchy.Sdk
 
         // Strings, numbers, enums and the other BCL values compare with Equals; key-value pairs and tuples hold values of
         // their own and are compared member by member.
-        private static bool IsComparedWhole(Type t)
+        internal static bool IsComparedWhole(Type t)
         {
             if (t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal)) return true;
             if (t.Namespace is not { } ns || (ns != "System" && !ns.StartsWith("System.", StringComparison.Ordinal))) return false;

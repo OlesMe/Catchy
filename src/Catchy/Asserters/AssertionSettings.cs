@@ -129,6 +129,9 @@ namespace Catchy
         /// </summary>
         public OrderingRuleContainer? OrderingRules { get; set; }
 
+        /// <summary>How <c>MatchesSnapshot</c> and <c>MatchesInlineSnapshot</c> write and store snapshots.</summary>
+        public SnapshotSettings Snapshots { get; set; } = new();
+
         public AssertionSettings Clone(Action<AssertionSettings>? configure = null)
         {
             var clone = new AssertionSettings
@@ -180,7 +183,9 @@ namespace Catchy
                 OrderingRules = this.OrderingRules?.Clone(),
 
                 // Clone EqualsOptions to avoid sharing ExcludedProperties list etc.
-                EqualsOptions = this.EqualsOptions?.Clone()
+                EqualsOptions = this.EqualsOptions?.Clone(),
+
+                Snapshots = this.Snapshots.Clone()
             };
 
             // Call configure last so it mutates only the independent clone

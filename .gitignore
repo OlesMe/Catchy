@@ -365,3 +365,6 @@ FodyWeavers.xsd
 CLAUDE.md
 .claude/
 .codemie/
+# Snapshot files a failing MatchesSnapshot writes; the .verified ones are committed.
+*.received.txt
+*.received.json
