@@ -12,6 +12,7 @@ namespace Catchy.Sdk.Checks.Actions
             {
                 case TaskExecutionMode.Polling: await RunPolling(execute, opts, settings, onBeforeRetry); break;
                 case TaskExecutionMode.Retry: await RunRetry(execute, opts, onBeforeRetry); break;
+                case TaskExecutionMode.During: await RunDuring(execute, opts, settings, onBeforeRetry); break;
                 default: await execute(); break;
             }
         }
@@ -35,6 +36,26 @@ namespace Catchy.Sdk.Checks.Actions
                 if (DateTime.UtcNow >= deadline) break;
             }
             if (last is not null) throw last;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="execute"/> again and again for <see cref="TaskExecutionOptions.Timeout"/> (the default
+        /// polling timeout when unset), once more when the time is up, and stops at the first failure.
+        /// </summary>
+        public static async Task RunDuring(
+            Func<Task> execute, TaskExecutionOptions opts, AssertionSettings settings,
+            Action? onBeforeRetry = null)
+        {
+            var length = opts.Timeout ?? settings.DefaultPollingTimeout;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                onBeforeRetry?.Invoke();
+                await execute().ConfigureAwait(false);
+                var rem = length - clock.Elapsed;
+                if (rem <= TimeSpan.Zero) return;
+                await Task.Delay(opts.Interval < rem ? opts.Interval : rem).ConfigureAwait(false);
+            }
         }
 
         public static async Task RunRetry(
