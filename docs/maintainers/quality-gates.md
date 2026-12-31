@@ -16,7 +16,7 @@ Required per package change:
 - negative-path tests with expected failure behavior,
 - chain rendering and modifier interaction tests when applicable.
 
-![Cat Chy checklist with green pass marks](../../assets/docs/testing/cat-chy-checklist-pass-1.png)
+![Cat Chy checklist with green pass marks](../../site/cat-chy-checklist-pass-1.png)
 ![Cat Chy checklist with red fail marks](../../assets/docs/testing/cat-chy-checklist-fail-1.png)
 
 Use pass/fail checklist expectations explicitly in tests; do not blur success and failure-path assertions.

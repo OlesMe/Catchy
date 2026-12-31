@@ -55,7 +55,7 @@ When implementation behavior changes, update canonical docs in the same PR:
 
 ## Cat Chy QA mindset
 
-![Cat Chy QA checklist](assets/docs/testing/cat-chy-checklist-pass-1.png)
+![Cat Chy QA checklist](site/cat-chy-checklist-pass-1.png)
 
 Cat Chy catches bugs, not mice: keep validation explicit, and preserve clear pass/fail expectations in tests and docs.
 
