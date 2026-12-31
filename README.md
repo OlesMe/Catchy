@@ -1,6 +1,6 @@
 # Catchy.Assertions
 
-![Cat Chy catching a bug](assets/branding/cat-chy-bug-catch-1.png)
+![Cat Chy catching a bug](site/cat-chy-bug-catch-1.png)
 
 Async-native fluent assertion library for .NET — real soft assertions,
 observability hooks, and source-generator-powered typed surfaces.
