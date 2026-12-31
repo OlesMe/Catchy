@@ -1,15 +1,27 @@
 ﻿name: CI
 
+# Runs where a machine other than the author's has to confirm the work: a pull request that is ready for review. A draft
+# and a push to main are checked locally (CONTRIBUTING.md); publish.yml tests again before anything is published.
 on:
-  push:
-    branches:
-      - main
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     # Documentation only: nothing to build or test. docs.yml checks it.
-    paths-ignore: ['**/*.md']
+    paths-ignore: ['**/*.md', 'site/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the run of the previous one useless.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build-and-smoke:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-latest
+    timeout-minutes: 30
     # The version of the packages packed below and of the ones NuGetPackageSmoke restores. NuGet.org doesn't have it,
     # so the smoke test can only resolve the packages built from this commit.
     env:

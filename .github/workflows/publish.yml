@@ -27,6 +27,7 @@ on:
 jobs:
   publish:
     runs-on: windows-latest
+    timeout-minutes: 45
     permissions:
       id-token: write   # NuGet Trusted Publishing (OIDC)
       contents: write   # create the GitHub Release (notes page) after publishing
@@ -262,6 +263,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CatchyCoreTests failed.' }
           dotnet test tests/CatchySourceGenTests/CatchySourceGenTests.csproj -c Release --no-build
           if ($LASTEXITCODE -ne 0) { throw 'CatchySourceGenTests failed.' }
+          ./scripts/test-integrations.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Runner integration tests failed.' }
 
       - name: Pack
         shell: pwsh
