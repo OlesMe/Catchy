@@ -357,8 +357,10 @@ replaces, a compiled delegate whose captured locals generated code cannot reach.
   its first argument, and a conversion the compiler inserted is left out. The message lists the evaluated parts with
   their values, without literals, lambdas and the condition itself.
 
-The op's predicate creates a new evaluator on each run, so `Within` and `WithRetry` (slot `TaskExecutionOptions`)
-evaluate the condition again on each attempt.
+The op's predicate creates a new evaluator on each run, so `Within`, `WithRetry` and `During` (slot
+`TaskExecutionOptions`) evaluate the condition again on each attempt. `During` is a mode of
+`AssertionPipeline.RunAsync(TaskExecutionOptions)` like the others: `ExecutionModes.RunDuring` stops at the first
+failed attempt, and the pipeline, which counts the attempts, starts that failure's body with how long the chain held.
 
 ## 12. Snapshots
 

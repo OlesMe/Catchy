@@ -15,7 +15,7 @@ namespace Catchy.Sdk
 
         /// <summary>
         /// The failure message: the condition, then each part the evaluator reached with its value, aligned, in the order
-        /// the parts were evaluated. Literals, lambdas and the condition itself are left out.
+        /// the parts were evaluated. Literals, lambdas, delegates and the condition itself are left out.
         /// </summary>
         public static string Message(string condition, Expression root, ConditionEvaluator evaluation, Exception? thrown)
         {
@@ -23,7 +23,8 @@ namespace Catchy.Sdk
             var seen = new HashSet<(string, string)>();
             foreach (var (node, value) in evaluation.Values)
             {
-                if (ReferenceEquals(node, root) || !Shows(node)) continue;
+                // A delegate's value says nothing a reader needs; the line of its call shows what it returned.
+                if (ReferenceEquals(node, root) || !Shows(node) || value is Delegate) continue;
                 var text = Of(node);
                 var formatted = ValueFormatter.Format(value);
                 if (text == formatted || !seen.Add((text, formatted))) continue;

@@ -152,7 +152,7 @@ namespace Catchy
         // Modifiers like .Already() / .Within() set the mode AFTER ops are added,
         // so ops must read the mode lazily via this shared reference.
 
-        public enum TaskExecutionMode { Default, Now, OnCompletion, Polling, Retry }
+        public enum TaskExecutionMode { Default, Now, OnCompletion, Polling, Retry, During }
 
         public sealed class TaskExecutionOptions
         {

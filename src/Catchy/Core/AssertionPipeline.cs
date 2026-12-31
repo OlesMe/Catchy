@@ -315,23 +315,37 @@ namespace Catchy.Sdk
         private bool _probing;
         private CheckOperation? _failedAttempt;
         private List<AssertionInfo>? _attemptResults;
+        // In a chain that must hold for a while (During): its length, a clock from the first attempt, and the attempts so
+        // far with the time the current one started, for the failure to say how long the chain held.
+        private TimeSpan? _duringLength;
+        private Stopwatch? _duringClock;
+        private int _attempts;
+        private TimeSpan _attemptStarted;
 
         /// <summary>
         /// Runs the chain once, or polled or retried as <paramref name="options"/> say. A failed attempt goes to
         /// <see cref="AssertionSettings.OnInterimError"/>; <see cref="AssertionSettings.OnAssertion"/> sees the results of
         /// the last attempt only. In soft mode the attempts are not collected: when they run out, the last failure is, once.
+        /// A chain run <see cref="TaskExecutionMode.During"/> a time stops at its first failed attempt, and the failure
+        /// starts with how long it held.
         /// </summary>
         [DebuggerHidden, StackTraceHidden]
         internal async Task RunAsync(TaskExecutionOptions options)
         {
             var mode = options.Mode == TaskExecutionMode.Default ? Settings.DefaultFuncMode : options.Mode;
-            if (mode is not (TaskExecutionMode.Polling or TaskExecutionMode.Retry))
+            if (mode is not (TaskExecutionMode.Polling or TaskExecutionMode.Retry or TaskExecutionMode.During))
             {
                 await RunAsync().ConfigureAwait(false);
                 return;
             }
 
             _probing = true;
+            _attempts = 0;
+            if (mode == TaskExecutionMode.During)
+            {
+                _duringLength = options.Timeout ?? Settings.DefaultPollingTimeout;
+                _duringClock = Stopwatch.StartNew();
+            }
             AssertionException? failure = null;
             try
             {
@@ -344,6 +358,8 @@ namespace Catchy.Sdk
             finally
             {
                 _probing = false;
+                _duringLength = null;
+                _duringClock = null;
             }
 
             foreach (var result in _attemptResults ?? [])
@@ -360,11 +376,14 @@ namespace Catchy.Sdk
         private async Task AttemptAsync()
         {
             _attemptResults = [];
+            _attempts++;
+            _attemptStarted = _duringClock?.Elapsed ?? default;
             try
             {
                 await RunAsync().ConfigureAwait(false);
             }
-            catch (AssertionException ex)
+            // A failure during a held chain ends it: it is the outcome, not an interim error.
+            catch (AssertionException ex) when (_duringLength is null)
             {
                 await Polling.ReportInterimAsync(ex, this).ConfigureAwait(false);
                 throw;
@@ -489,7 +508,7 @@ namespace Catchy.Sdk
         [DebuggerHidden, StackTraceHidden]
         public async Task ThrowAsync(CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
         {
-            var body = op.FailBecause();
+            var body = HeldFor(op.FailBecause());
             var (chain, message) = FormatFailure(links, body, MessageCulture.Invariant(() => BuildHints(op.HintsFactory?.Invoke())), duration);
             var innerExceptions = op.InnerExceptionsFactory?.Invoke();
 
@@ -511,10 +530,17 @@ namespace Catchy.Sdk
             throw ex;
         }
 
+        // In a chain run During a time, the failure starts with how long the chain held.
+        private string HeldFor(string body)
+            => _duringLength is { } length
+                ? MessageCulture.Invariant(() =>
+                    $"Held for {_attemptStarted.TotalMilliseconds:0} ms of {length.TotalMilliseconds:0} ms, then attempt {_attempts} failed:\n") + body
+                : body;
+
         [DebuggerHidden, StackTraceHidden]
         private async Task ThrowWrappedAsync(Exception originalEx, CheckOperation op, IReadOnlyList<string> links, TimeSpan duration)
         {
-            var (chain, message) = FormatFailure(links, $"{originalEx.GetType().Name}: {originalEx.Message}", null, duration);
+            var (chain, message) = FormatFailure(links, HeldFor($"{originalEx.GetType().Name}: {originalEx.Message}"), null, duration);
 
             var ex = new AssertionException(message, originalEx)
             {

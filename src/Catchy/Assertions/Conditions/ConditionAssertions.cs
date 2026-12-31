@@ -48,6 +48,23 @@ namespace Catchy
             return a;
         }
 
+        /// <summary>
+        /// Evaluates the condition again and again for <paramref name="duration"/>, every <paramref name="every"/>, and fails at the
+        /// first evaluation that is false: the condition must hold the whole time.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden]
+        public static ValueAssertions<Expression<Func<bool>>> During(this ValueAssertions<Expression<Func<bool>>> a, TimeSpan duration, TimeSpan? every = null,
+            [CallerArgumentExpression(nameof(duration))] string? expr = null,
+            [CallerArgumentExpression(nameof(every))] string? everyExpr = null)
+        {
+            var opts = TaskExecutionOptionsSlots.GetOrCreate(a.GetPipeline());
+            opts.Mode = TaskExecutionMode.During;
+            opts.Timeout = duration;
+            if (every.HasValue) opts.Interval = every.Value;
+            a.Link("During", expr, everyExpr);
+            return a;
+        }
+
         /// <summary>Evaluates the condition again, up to <paramref name="times"/> more times, until it is true, waiting <paramref name="every"/> between attempts.</summary>
         [DebuggerHidden, StackTraceHidden]
         public static ValueAssertions<Expression<Func<bool>>> WithRetry(this ValueAssertions<Expression<Func<bool>>> a,

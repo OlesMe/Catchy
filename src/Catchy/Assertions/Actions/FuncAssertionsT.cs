@@ -38,6 +38,23 @@ namespace Catchy
             return a;
         }
 
+        /// <summary>
+        /// Runs the chain again and again for <paramref name="duration"/>, every <paramref name="every"/>, and fails at the
+        /// first attempt that does not pass: the chain must hold the whole time.
+        /// </summary>
+        [DebuggerHidden, StackTraceHidden]
+        public static ValueAssertions<Func<Task<T>>> During<T>(this ValueAssertions<Func<Task<T>>> a, TimeSpan duration, TimeSpan? every = null,
+            [CallerArgumentExpression(nameof(duration))] string? expr = null,
+            [CallerArgumentExpression(nameof(every))] string? everyExpr = null)
+        {
+            var opts = a.GetOpts();
+            opts.Mode = TaskExecutionMode.During;
+            opts.Timeout = duration;
+            if (every.HasValue) opts.Interval = every.Value;
+            a.Link("During", expr, everyExpr);
+            return a;
+        }
+
         [DebuggerHidden, StackTraceHidden]
         public static ValueAssertions<Func<Task<T>>> WithRetry<T>(this ValueAssertions<Func<Task<T>>> a, int times, TimeSpan? every = null,
             [CallerArgumentExpression(nameof(times))] string? expr = null,

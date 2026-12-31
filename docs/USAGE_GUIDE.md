@@ -521,6 +521,21 @@ In soft mode (`Assert.Soft.That(...)`) the attempts are repeated the same way; o
 when the time or the attempts run out. Assert inside the repeated delegate with a hard asserter: a soft one would collect
 a failure on every attempt.
 
+### `.During(duration, every)`
+
+The opposite of `.Within`: the chain runs again and again for the whole duration, and once more when it is up, and
+fails at the first attempt that does not pass.
+
+```csharp
+// the service keeps answering for 2 s
+await Assert.That(async () => await client.PingAsync()).Succeeds().During(TimeSpan.FromSeconds(2));
+await Assert.Holds(() => queue.Count == 0).During(TimeSpan.FromSeconds(2), every: TimeSpan.FromMilliseconds(100));
+```
+
+The failure starts with how long the chain held: `Held for 1200 ms of 2000 ms, then attempt 7 failed:`, followed by
+the failure of that attempt. It is the chain's outcome, so hooks see it once (`OnAssertion`) and `OnInterimError` sees
+no attempt. `.During` exists where `.Within` repeats the chain: on functions and on `Holds`.
+
 ### `.When(condition)` / `.WhenNot(condition)`
 
 ```csharp
@@ -864,10 +879,10 @@ The compiler passes the lambda as an expression tree, and Catchy evaluates it pa
 C# semantics of every operator and cast. `&&`, `||`, `?:` and `??` skip what C# skips, and the parts they skip are not
 listed. When a part throws, the failure names that part and the exception instead of letting the exception through.
 A lambda passed to a method inside the condition (`lines.Any(l => l.Qty > 5)`) runs as a delegate, and its own parts
-are not listed.
+are not listed, and neither is the value of a delegate the condition calls.
 
-`.Within(timeout, every)` and `.WithRetry(times, every)` evaluate the condition again on every attempt, and the
-failure shows the values of the last attempt:
+`.Within(timeout, every)`, `.WithRetry(times, every)` and `.During(duration, every)` evaluate the condition again on
+every attempt, and the failure shows the values of the last attempt:
 
 ```csharp
 await Assert.Holds(() => queue.Count == 0).Within(TimeSpan.FromSeconds(5));
