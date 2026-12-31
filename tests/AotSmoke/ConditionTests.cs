@@ -68,6 +68,16 @@ namespace AotSmoke
         }
 
         [Test]
+        public async Task Returns_binds_the_result_also_in_a_nested_lambda()
+        {
+            var lines = new List<Line> { new() { Qty = 2 }, new() { Qty = 3 } };
+            Func<Task<List<Line>>> fetch = () => Task.FromResult(lines);
+
+            await Check.That(fetch).Returns(r => r.Count == 2 && r.All(l => l.Qty >= r[0].Qty));
+            await Check.That(fetch).Returns(r => Check.That(r).HasCountOf(2)).WithRetry(1);
+        }
+
+        [Test]
         public async Task Within_evaluates_again()
         {
             var calls = 0;

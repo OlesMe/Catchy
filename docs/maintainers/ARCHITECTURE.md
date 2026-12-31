@@ -360,7 +360,15 @@ replaces, a compiled delegate whose captured locals generated code cannot reach.
 The op's predicate creates a new evaluator on each run, so `Within`, `WithRetry` and `During` (slot
 `TaskExecutionOptions`) evaluate the condition again on each attempt. `During` is a mode of
 `AssertionPipeline.RunAsync(TaskExecutionOptions)` like the others: `ExecutionModes.RunDuring` stops at the first
-failed attempt, and the pipeline, which counts the attempts, starts that failure's body with how long the chain held.
+failed attempt. The pipeline counts the attempts and keeps how to build the current attempt's failure again: when the
+loop ends with a failure it rebuilds it with a first line telling how the attempts went (attempts and time, or how long
+a held chain held), and the held-back `AssertionInfo` of that attempt is replaced by the rebuilt one.
+
+`Returns` (`ResultChecks`, on `Func<Task<T>>`) calls the function in its op, so every attempt checks a new result. The
+condition form binds the lambda's parameter in `ConditionEvaluator` (a nested lambda gets the bound values as
+constants before it is compiled). The chain form runs the returned chain with `AssertionPipeline.RunAsProbeAsync`: a
+failure is thrown to the outer op, and the inner chain's results are held back and dropped, so neither its hooks nor
+soft collection see it.
 
 ## 12. Snapshots
 
