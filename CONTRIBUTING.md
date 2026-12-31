@@ -67,6 +67,9 @@ Recommended minimum local validation:
 2. relevant tests for touched areas
 3. pack/build smoke path when package behavior changes
 
+GitHub runs the build, the tests and the runner integrations only for a pull request that is ready for review, and when
+the **CI** workflow is started by hand. A draft and a push to `main` run nothing; publishing tests everything again.
+
 ## Releasing
 
 Packages are published by the **Publish to NuGet** workflow (Actions → Run workflow), through NuGet Trusted Publishing.
@@ -108,6 +111,6 @@ Manual local gate runner (same core checks as hooks):
 - `powershell -ExecutionPolicy Bypass -File ./scripts/quality-local.ps1`
 - optional flags: `-SkipBuild`, `-SkipTests`, `-SkipMarkdown`
 
-Runner integrations (xUnit v3, TUnit, NUnit, MSTest, Reqnroll), after a Release build; CI runs the same:
+Runner integrations (xUnit v3, TUnit, NUnit, MSTest, Reqnroll), after a Release build; CI and publishing run the same:
 
 - `pwsh ./scripts/test-integrations.ps1`

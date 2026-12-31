@@ -962,7 +962,7 @@ an asserter's settings (`settings.DeepEqualRules = new DeepEqualRuleContainer()`
 sets the options of one chain:
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `ExcludedProperties`, `PropertyFilter` | Members left out by name, at any depth, so in every item of a collection too |
 | `IgnoreCollectionOrder` | Collections compare as multisets |
 | `IgnoreMemberNameCase` | Members of two different types pair up ignoring case (`Id` with `ID`); an exact name comes first |
@@ -1064,7 +1064,7 @@ public async Task Totals()
 ```
 
 | FluentAssertions / AwesomeAssertions | Shouldly | Catchy |
-|---|---|---|
+| --- | --- | --- |
 | `Be`, `NotBe` | `ShouldBe`, `ShouldNotBe` | `Is`, `IsNot` (`IsSequenceEqualTo` for a sequence with `ShouldBe`) |
 | `BeNull`, `NotBeNull` | `ShouldBeNull`, `ShouldNotBeNull` | `IsNull`, `IsNotNull` |
 | `BeTrue`, `BeFalse` | `ShouldBeTrue`, `ShouldBeFalse` | `IsTrue`, `IsFalse` |
