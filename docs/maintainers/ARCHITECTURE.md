@@ -18,6 +18,7 @@
 9. [Extension compatibility notes](#9-extension-compatibility-notes)
 10. [Type shapes and NativeAOT](#10-type-shapes-and-nativeaot)
 11. [Conditions: `Holds`](#11-conditions-holds)
+12. [Snapshots](#12-snapshots)
 
 ---
 
@@ -368,3 +369,21 @@ condition form binds the lambda's parameter in `ConditionEvaluator` (a nested la
 constants before it is compiled). The chain form runs the returned chain with `AssertionPipeline.RunAsProbeAsync`: a
 failure is thrown to the outer op, and the inner chain's results are held back and dropped, so neither its hooks nor
 soft collection see it.
+
+## 12. Snapshots
+
+`MatchesSnapshot` and `MatchesInlineSnapshot` (`src/Catchy/Assertions/Snapshots/`) are extensions of
+`ValueAssertions<T>` with `[ComparedByMembers] T`, so the type shape generator covers the snapshotted types. The checks
+live in `src/Catchy/Checks/Snapshots/`:
+
+- `SnapshotText` writes the value: a string as it is, anything else with `Utf8JsonWriter` over `TypeShapes`. Whole
+  values follow `DeepEqualEngine.IsComparedWhole`. Scrubbing replaces `Guid` and date values while writing, so no
+  pattern matching on the text is needed; `SnapshotSettings.Scrubbers` then run on the text.
+- `SnapshotChecks` names the file after the entry's `SourceLocation` (file and member of the `That` call), compares
+  with `\n` line endings, writes `.received` on a failure and removes it on a match. It keeps the text each snapshot
+  had in this process, to report a test that writes one snapshot with different texts (cases of one test).
+- `InlineSnapshotWriter` replaces the first argument of the `MatchesInlineSnapshot` call on its `[CallerLineNumber]`
+  line (the line of the method name) with a raw string literal. It records how many lines each rewrite added per
+  file, because every call of the run carries the line numbers of the source as it was built.
+
+Settings (`AssertionSettings.Snapshots`) are read in the op's predicate, when the chain runs.
