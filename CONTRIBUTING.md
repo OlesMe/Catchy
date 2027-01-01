@@ -29,7 +29,7 @@ An issue starts from a form: **Bug**, **Feature** or **Integration Package Propo
 needed from outside; the rest is set by the owner.
 
 | Field | Rule |
-|---|---|
+| --- | --- |
 | Title | What will be true when it is done, or what is wrong. |
 | Type | Always: `Bug`, `Feature` or `Task`. |
 | Priority | Always one label: `priority: high`, `medium` or `low`. `critical` is for a published package that is broken. |
