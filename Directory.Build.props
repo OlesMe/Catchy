@@ -24,7 +24,7 @@
 	<XunitV3Minimum>1.0.0</XunitV3Minimum>
 	<TUnitMinimum>1.40.0</TUnitMinimum>
 	<PlaywrightMinimum>1.59.0</PlaywrightMinimum>
-	<ReqnrollMinimum>3.3.4</ReqnrollMinimum>
+	<ReqnrollMinimum>3.3.2</ReqnrollMinimum>
 	<RoslynMinimum>4.9.2</RoslynMinimum>
   </PropertyGroup>
 
