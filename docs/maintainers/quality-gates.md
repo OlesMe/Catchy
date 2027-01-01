@@ -98,7 +98,7 @@ C++ build tools):
 Repository process templates:
 
 - Integration proposal issue: `.github/ISSUE_TEMPLATE/integration-package.yml`
-- Integration bug/regression issue: `.github/ISSUE_TEMPLATE/integration-bug.yml`
+- Bug: `.github/ISSUE_TEMPLATE/bug.yml`
 - PR quality checklist: `.github/pull_request_template.md`
 
 ## 9. Release-readiness gate (before publishing package)

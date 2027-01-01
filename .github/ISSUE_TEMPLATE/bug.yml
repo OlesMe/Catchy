@@ -1,0 +1,40 @@
+name: Bug
+description: Something in a Catchy package does not behave as documented.
+type: Bug
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: Catchy.Playwright 0.0.14
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [assertions, integrations, analyzers, build, docs]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of what it is used with
+      placeholder: NUnit 4.6.1, .NET 10
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest example
+      description: The least code that shows the problem.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual
+      description: What should happen and what happens instead. Add the message and the stack trace.
+    validations:
+      required: true
