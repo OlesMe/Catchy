@@ -1,9 +1,8 @@
 name: Integration Package Proposal
 description: Propose a new Catchy integration package (for example Selenium, PuppeteerSharp, RestSharp).
 title: "integration: Catchy.<name>"
-labels:
-  - integration
-  - proposal
+type: Feature
+labels: ["area: integrations"]
 body:
   - type: markdown
     attributes:
