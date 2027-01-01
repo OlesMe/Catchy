@@ -11,7 +11,11 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Appium.WebDriver" Version="9.0.0" />
+    <PackageReference Include="Appium.WebDriver" Version="$(AppiumMinimum)" />
+  </ItemGroup>
+  <!-- Appium.WebDriver brings System.Text.Json 10.0.11, which has known vulnerabilities; 10.0.16 is the first without them. -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <!-- An Appium driver is a Selenium driver: the element and driver assertions come from Catchy.Selenium. -->

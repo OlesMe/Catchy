@@ -9,9 +9,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="TUnit" Version="1.62.0" />
-		<PackageReference Include="TUnit.Assertions" Version="1.62.0" />
-		<PackageReference Include="Selenium.WebDriver" Version="4.54.0" />
+		<PackageReference Include="TUnit" Version="$(TUnitVersion)" />
+		<PackageReference Include="TUnit.Assertions" Version="$(TUnitVersion)" />
+		<PackageReference Include="Selenium.WebDriver" Version="$(SeleniumVersion)" />
 	</ItemGroup>
 
 	<ItemGroup>

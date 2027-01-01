@@ -15,7 +15,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="TUnit.Core" Version="1.62.0" />
+	  <PackageReference Include="TUnit.Core" Version="$(TUnitMinimum)" />
 	</ItemGroup>
 
 	<ItemGroup>

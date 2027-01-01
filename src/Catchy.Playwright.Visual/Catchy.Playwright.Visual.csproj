@@ -11,7 +11,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="4.150.1" />
+    <PackageReference Include="SkiaSharp" Version="$(SkiaSharpMinimum)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Catchy.Playwright\Catchy.Playwright.csproj" />

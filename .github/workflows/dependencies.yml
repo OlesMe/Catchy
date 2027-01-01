@@ -1,0 +1,57 @@
+name: Dependencies
+
+# The packages are built with the lowest versions of their dependencies (Directory.Build.props). This runs the same
+# assemblies with the lowest and with the newest ones, so that a release that breaks them is known before a user meets it.
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.versions }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        versions: [lowest, newest]
+    env:
+      # A property of MSBuild: every build and test below takes it.
+      CatchyDependencies: ${{ matrix.versions }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the tests
+        shell: pwsh
+        run: |
+          $projects = Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object BaseName -notin 'NuGetPackageSmoke', 'CatchyBenchmarks', 'AotSmoke'
+          foreach ($project in $projects) {
+            dotnet build $project.FullName -c Release
+            if ($LASTEXITCODE -ne 0) { throw "$($project.BaseName) does not build" }
+          }
+
+      - name: Core, source generator and browser tests
+        shell: pwsh
+        run: |
+          ./tests/CatchyPlaywrightTests/bin/Release/net10.0/playwright.ps1 install chromium
+          $failed = foreach ($name in 'CatchyCoreTests', 'CatchySourceGenTests', 'CatchySeleniumTests', 'CatchyAppiumTests', 'CatchyPuppeteerTests', 'CatchyPlaywrightTests') {
+            dotnet test --project "tests/$name/$name.csproj" -c Release --no-build | Out-Host
+            if ($LASTEXITCODE -ne 0) { $name }
+          }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
+
+      - name: Runner integration tests
+        if: always()
+        shell: pwsh
+        run: ./scripts/test-integrations.ps1

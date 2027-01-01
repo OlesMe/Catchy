@@ -17,7 +17,7 @@
     <!-- 7.x: the last FluentAssertions line under the Apache 2.0 licence. -->
     <PackageReference Include="FluentAssertions" Version="7.2.2" />
     <PackageReference Include="Shouldly" Version="4.3.0" />
-    <PackageReference Include="NUnit" Version="4.6.1" />
+    <PackageReference Include="NUnit" Version="$(NUnitVersion)" />
     <PackageReference Include="xunit.v3.assert" Version="4.0.3" />
   </ItemGroup>
 
