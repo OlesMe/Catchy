@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
+
 namespace Catchy.Sdk
 {
     public static class TypeHelper
     {
-        private static readonly Dictionary<Type, string> _cache = new();
+        private static readonly ConcurrentDictionary<Type, string> _cache = new();
 
         public static string FriendlyName(Type type)
         {
