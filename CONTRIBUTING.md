@@ -70,6 +70,25 @@ Recommended minimum local validation:
 GitHub runs the build, the tests and the runner integrations only for a pull request that is ready for review, and when
 the **CI** workflow is started by hand. A draft and a push to `main` run nothing; publishing tests everything again.
 
+## Dependencies of the packages
+
+The version of a dependency in a package is the lowest that its users can have: a project that references an older one gets
+NU1605. So `src` is built with the minimums in `Directory.Build.props`. A minimum is the oldest version that
+
+- the code compiles and works with,
+- brings no package with a known vulnerability, also not through its own dependencies,
+- works after an update: the assembly built with it runs with the newest release.
+
+The newest version is where the work starts, and the minimum follows from the API that the code uses. There is one way
+through the code, without a second one for older versions: when a newer API makes the code clearly simpler or gives users
+something they notice, the minimum goes up, and those who stay on an older version keep the previous package. Without such
+a gain it stays. Never add an upper limit such as `[4.0,5.0)`: it keeps users from a new major version that works.
+
+Before a release with new features, read what the newer versions of the dependencies brought.
+
+The tests run with the versions in the same file. `-p:CatchyDependencies=lowest` takes the minimums in their place and
+`newest` the newest releases; the **Dependencies** workflow runs both every week.
+
 ## Releasing
 
 Packages are published by the **Publish to NuGet** workflow (Actions → Run workflow), through NuGet Trusted Publishing.

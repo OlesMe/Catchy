@@ -9,8 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-	<PackageReference Include="TUnit" Version="1.62.0" />
-	<PackageReference Include="TUnit.Assertions" Version="1.62.0" />
+	<PackageReference Include="TUnit" Version="$(TUnitVersion)" />
+	<PackageReference Include="TUnit.Assertions" Version="$(TUnitVersion)" />
   </ItemGroup>
 
   <ItemGroup>

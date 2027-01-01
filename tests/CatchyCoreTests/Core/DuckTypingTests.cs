@@ -142,7 +142,7 @@ namespace CatchyCoreTests.Core
             // Previously threw System.Reflection.TargetException
             var actual = new UserEntity(1, "Alice", "a@b.com", 30);
 
-            var ex = await Record.ExceptionAsync(async () =>
+            var ex = await Record.ExceptionAsync(async Task () =>
                 await Check.That(actual).IsEquivalentTo(new { Id = 1, Name = "Bob", Email = "a@b.com", Age = 30 }));
 
             Assert.IsType<AssertionException>(ex); // AssertionException, NOT TargetException

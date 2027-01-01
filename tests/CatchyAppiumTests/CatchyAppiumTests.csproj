@@ -9,9 +9,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="TUnit" Version="1.62.0" />
-		<PackageReference Include="TUnit.Assertions" Version="1.62.0" />
-		<PackageReference Include="Appium.WebDriver" Version="9.0.0" />
+		<PackageReference Include="TUnit" Version="$(TUnitVersion)" />
+		<PackageReference Include="TUnit.Assertions" Version="$(TUnitVersion)" />
+		<PackageReference Include="Appium.WebDriver" Version="$(AppiumVersion)" />
 	</ItemGroup>
 
 	<ItemGroup>

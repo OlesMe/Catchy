@@ -3,9 +3,72 @@
        the smoke test agree. CI and the publish workflow pass the real version on the command line. -->
   <PropertyGroup>
 	<CatchyPackageVersion Condition="'$(CatchyPackageVersion)' == ''">0.0.0</CatchyPackageVersion>
-	<!-- The Playwright version Catchy.Playwright is built and tested with. The scheduled "Playwright latest" workflow
-	     overrides it with the newest release to find changes in the internal API Catchy.Playwright binds to. -->
-	<PlaywrightVersion Condition="'$(PlaywrightVersion)' == ''">1.61.0</PlaywrightVersion>
+  </PropertyGroup>
+
+  <!-- The projects under src/ are built with the minimums, as a version in a package is the lowest that its users can have:
+       the oldest that the code works with, that brings no package with a known vulnerability, and whose assemblies are
+       still compatible with the newest. What holds some of them up:
+       Selenium 4.44.0 and Appium 9.0.0 are the first with the assembly names and strong names of today;
+       before MSTest 4.0.0, TUnit 1.40.0 and Playwright 1.59.0 a member had another type, so an assembly built with them
+       fails on the newest; PuppeteerSharp 25.17.1 is the first whose assembly version is 25.0.0.0, lower than that of the
+       releases before it, so an assembly built with one of those does not load with a later 25;
+       Reqnroll follows Ohirok.Reqnroll.PluginChains.Sdk. -->
+  <PropertyGroup Label="Minimums of the packages">
+	<SystemTextJsonMinimum>8.0.5</SystemTextJsonMinimum>
+	<SeleniumMinimum>4.44.0</SeleniumMinimum>
+	<PuppeteerMinimum>25.17.1</PuppeteerMinimum>
+	<AppiumMinimum>9.0.0</AppiumMinimum>
+	<SkiaSharpMinimum>2.88.6</SkiaSharpMinimum>
+	<MSTestMinimum>4.0.0</MSTestMinimum>
+	<NUnitMinimum>4.0.1</NUnitMinimum>
+	<XunitV3Minimum>1.0.0</XunitV3Minimum>
+	<TUnitMinimum>1.40.0</TUnitMinimum>
+	<PlaywrightMinimum>1.59.0</PlaywrightMinimum>
+	<ReqnrollMinimum>3.3.4</ReqnrollMinimum>
+	<RoslynMinimum>4.9.2</RoslynMinimum>
+  </PropertyGroup>
+
+  <!-- The tests and samples run the same assemblies with the versions below. CatchyDependencies=lowest or newest takes the
+       minimums or the newest releases in their place: dependencies.yml does both every week. -->
+  <PropertyGroup Label="Versions of the tests">
+	<SeleniumVersion>4.54.0</SeleniumVersion>
+	<PuppeteerVersion>25.19.0</PuppeteerVersion>
+	<AppiumVersion>9.0.0</AppiumVersion>
+	<SkiaSharpVersion>4.150.1</SkiaSharpVersion>
+	<MSTestVersion>4.3.3</MSTestVersion>
+	<NUnitVersion>4.6.1</NUnitVersion>
+	<XunitV3Version>4.0.2</XunitV3Version>
+	<TUnitVersion>1.62.0</TUnitVersion>
+	<PlaywrightVersion>1.61.0</PlaywrightVersion>
+	<ReqnrollVersion>3.3.4</ReqnrollVersion>
+	<RoslynVersion>5.6.0</RoslynVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CatchyDependencies)' == 'lowest'">
+	<SeleniumVersion>$(SeleniumMinimum)</SeleniumVersion>
+	<PuppeteerVersion>$(PuppeteerMinimum)</PuppeteerVersion>
+	<AppiumVersion>$(AppiumMinimum)</AppiumVersion>
+	<SkiaSharpVersion>$(SkiaSharpMinimum)</SkiaSharpVersion>
+	<MSTestVersion>$(MSTestMinimum)</MSTestVersion>
+	<NUnitVersion>$(NUnitMinimum)</NUnitVersion>
+	<!-- The oldest that `dotnet test` of a current SDK can start; the package itself works with the minimum. -->
+	<XunitV3Version>3.0.0</XunitV3Version>
+	<TUnitVersion>$(TUnitMinimum)</TUnitVersion>
+	<PlaywrightVersion>$(PlaywrightMinimum)</PlaywrightVersion>
+	<ReqnrollVersion>$(ReqnrollMinimum)</ReqnrollVersion>
+	<RoslynVersion>$(RoslynMinimum)</RoslynVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CatchyDependencies)' == 'newest'">
+	<SeleniumVersion>*</SeleniumVersion>
+	<PuppeteerVersion>*</PuppeteerVersion>
+	<AppiumVersion>*</AppiumVersion>
+	<SkiaSharpVersion>*</SkiaSharpVersion>
+	<MSTestVersion>*</MSTestVersion>
+	<NUnitVersion>*</NUnitVersion>
+	<XunitV3Version>*</XunitV3Version>
+	<TUnitVersion>*</TUnitVersion>
+	<PlaywrightVersion>*</PlaywrightVersion>
+	<ReqnrollVersion>3.*</ReqnrollVersion>
+	<RoslynVersion>*</RoslynVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="($([System.String]::Copy('$(MSBuildProjectDirectory)').Contains('\src\')) or $([System.String]::Copy('$(MSBuildProjectDirectory)').Contains('/src/'))) and '$(IsPackable)' != 'false'">

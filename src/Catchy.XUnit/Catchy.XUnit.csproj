@@ -16,7 +16,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="xunit.v3.extensibility.core" Version="4.0.2" />
+		<PackageReference Include="xunit.v3.extensibility.core" Version="$(XunitV3Minimum)" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -21,7 +21,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="Reqnroll" Version="3.3.4" />
+	  <PackageReference Include="Reqnroll" Version="$(ReqnrollMinimum)" />
 	  <PackageReference Include="Ohirok.Reqnroll.PluginChains.Sdk" Version="0.0.14" />
 	</ItemGroup>
 

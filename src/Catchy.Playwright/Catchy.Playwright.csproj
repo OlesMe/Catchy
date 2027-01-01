@@ -11,7 +11,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Playwright" Version="$(PlaywrightVersion)" />
+    <PackageReference Include="Microsoft.Playwright" Version="$(PlaywrightMinimum)" />
   </ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Catchy\Catchy.csproj" />
